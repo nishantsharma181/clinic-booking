@@ -1,10 +1,14 @@
-# CarePoint Clinic: Appointment Booking (MERN)
+# Nexavise Healthcare Platform (MERN)
 
 ## Features
 - Signup / login (JWT, bcrypt password hashing)
 - Book by service, date and time slot; double booking blocked by a unique index
 - My Appointments with cancel
 - Admin dashboard: confirm or cancel bookings, add or delete services
+- Online medicine store with cart and cash on delivery (prescription medicines blocked online)
+- Inventory dashboard: stock, low-stock and expiry alerts, orders
+- Hospital departments, health tips, patient reports, contact form
+- Hospital map with directions, delivery location on orders
 - Responsive design
 
 ## Requirements
@@ -32,4 +36,4 @@ Open http://localhost:5173. Admin login: ADMIN_EMAIL aur ADMIN_PASSWORD.
 - Seed apne computer se Atlas URL ke saath chalao
 
 ## Limits
-One doctor, fixed time slots (edit `SLOTS` in `server/server.js`), no payment or email.
+One doctor, fixed time slots (edit `SLOTS` in `server/server.js`), no online payment or email. Sample data only; not ready for real patient records.

@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { User, Service, Appointment } from './models.js';
 import { createToken, protect, adminOnly } from './auth.js';
+import store from './store.js';
 
 const SLOTS = ['10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '16:00', '16:30', '17:00', '17:30'];
 const ACTIVE = ['pending', 'confirmed'];
@@ -123,6 +124,8 @@ app.patch('/api/appointments/:id/status', protect, adminOnly, async (req, res) =
   if (!item) return fail(res, 404, 'Appointment cannot be changed.');
   res.json(item);
 });
+
+app.use('/api', store);
 
 // Express 5 async errors yahan aate hain
 app.use((err, req, res, next) => {
