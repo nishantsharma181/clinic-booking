@@ -40,7 +40,7 @@ export default function Inventory() {
     ['Medicines', items.length],
     ['Low stock', items.filter(m => m.stock <= m.lowAt).length],
     ['Expiring in 60 days', items.filter(m => m.expiry <= soon).length],
-    ['Pending orders', orders.filter(o => o.status === 'placed').length],
+    ['Pending orders', orders.filter(o => ['placed', 'packed'].includes(o.status)).length],
   ];
   const input = (state, set, key, props) => (
     <input aria-label={props.placeholder || key} value={state[key]} onChange={e => set({ ...state, [key]: e.target.value })} {...props} />
@@ -96,7 +96,8 @@ export default function Inventory() {
           </div>
           <div className="actions">
             <span className={`badge ${o.status}`}>{o.status}</span>
-            {o.status === 'placed' && <>
+            {['placed', 'packed'].includes(o.status) && <>
+              {o.status === 'placed' && <button className="btn outline" onClick={() => run(`/orders/${o._id}`, 'PATCH', { status: 'packed' })}>Packed</button>}
               <button className="btn" onClick={() => run(`/orders/${o._id}`, 'PATCH', { status: 'delivered' })}>Delivered</button>
               <button className="btn outline danger" onClick={() => run(`/orders/${o._id}`, 'PATCH', { status: 'cancelled' })}>Cancel</button>
             </>}

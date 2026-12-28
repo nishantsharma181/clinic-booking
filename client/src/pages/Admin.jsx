@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { Toast } from '../extras.jsx';
 
 const empty = { name: '', description: '', price: '' };
 
@@ -7,6 +8,8 @@ export default function Admin() {
   const [items, setItems] = useState([]);
   const [services, setServices] = useState([]);
   const [form, setForm] = useState(empty);
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState('');
   const [error, setError] = useState('');
   const change = e => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -20,6 +23,7 @@ export default function Admin() {
     try {
       await api(path, options);
       await load();
+      setToast(`Saved at ${new Date().toLocaleTimeString()}`);
       return true;
     } catch (e) {
       setError(e.message);
@@ -36,6 +40,12 @@ export default function Admin() {
   const count = status => items.filter(a => a.status === status).length;
   const setStatus = (id, status) => run(`/appointments/${id}/status`, { method: 'PATCH', body: { status } });
 
+  const dates = [...new Set(items.filter(a => a.status !== 'cancelled').map(a => a.date))].sort().slice(-7);
+  const perDay = dates.map(d => [d, items.filter(a => a.date === d && a.status !== 'cancelled').length]);
+  const max = Math.max(1, ...perDay.map(([, n]) => n));
+  const fees = items.filter(a => a.status === 'confirmed').reduce((sum, a) => sum + a.price, 0);
+  const shown = items.filter(a => (a.user?.name || '').toLowerCase().includes(search.toLowerCase()));
+
   return (
     <section className="wrap">
       <h2>Admin Dashboard</h2>
@@ -47,14 +57,23 @@ export default function Admin() {
         ))}
       </div>
 
+      <div className="card stats">
+        <h3>Bookings by date</h3>
+        <div className="bars">
+          {perDay.map(([d, n]) => <div key={d}><b>{n}</b><i style={{ height: `${(n / max) * 100}px` }} /><small>{d.slice(5)}</small></div>)}
+        </div>
+        <p>Fees of confirmed bookings: ₹{fees}</p>
+      </div>
+
+      <input className="search" placeholder="Search patient name" aria-label="Search patient" value={search} onChange={e => setSearch(e.target.value)} />
       <div className="card table">
         <table>
           <thead><tr><th>Patient</th><th>Service</th><th>Date</th><th>Time</th><th>Status</th><th>Action</th></tr></thead>
           <tbody>
-            {items.map(a => (
+            {shown.map(a => (
               <tr key={a._id}>
                 <td>{a.user?.name}<small>{a.user?.email}</small></td>
-                <td>{a.serviceName}</td>
+                <td>{a.serviceName}<small>{a.doctorName}</small></td>
                 <td>{a.date}</td>
                 <td>{a.slot}</td>
                 <td><span className={`badge ${a.status}`}>{a.status}</span></td>
@@ -82,6 +101,7 @@ export default function Admin() {
           <button className="btn outline danger" onClick={() => window.confirm('Delete this service?') && run(`/services/${s._id}`, { method: 'DELETE' })}>Delete</button>
         </div>
       ))}
+      <Toast text={toast} />
     </section>
   );
 }

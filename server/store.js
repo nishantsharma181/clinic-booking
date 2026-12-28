@@ -79,11 +79,16 @@ router.get('/orders', protect, adminOnly, async (req, res) => {
 router.patch('/orders/:id', protect, async (req, res) => {
   const status = String(req.body?.status || '');
   const admin = req.user.role === 'admin';
-  if (!validId(req.params.id) || !(status === 'cancelled' || (admin && status === 'delivered'))) {
+  if (!validId(req.params.id) || !(status === 'cancelled' || (admin && ['packed', 'delivered'].includes(status)))) {
     return fail(res, 400, 'Invalid request.');
   }
   const order = await Order.findOneAndUpdate(
-    { _id: req.params.id, status: 'placed', ...(!admin && { user: req.user._id }) },
+    {
+      _id: req.params.id,
+      // patient sirf 'placed' order cancel kar sakta hai
+      status: { $in: !admin || status === 'packed' ? ['placed'] : ['placed', 'packed'] },
+      ...(!admin && { user: req.user._id }),
+    },
     { status }, { new: true });
   if (!order) return fail(res, 404, 'Order cannot be changed.');
   if (status === 'cancelled') await restock(order.items);

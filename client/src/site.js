@@ -1,6 +1,6 @@
 // Company ki details yahan badlo
 export const SITE = {
-  name: 'Nexavise',
+  name: 'Nexavise Healthcare',
   email: 'Nexaviseconsulting@gmail.com',
   phone: '9720772035',
   address: 'Bareilly, Uttar Pradesh',

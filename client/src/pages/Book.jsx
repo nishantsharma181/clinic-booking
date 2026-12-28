@@ -1,46 +1,82 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { jsPDF } from 'jspdf';
+import { SITE } from '../site.js';
 
 // Aaj ki date IST me (YYYY-MM-DD)
 const day = offset => new Date(Date.now() + 5.5 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
 
 export default function Book() {
   const [services, setServices] = useState([]);
+  const [doctors, setDoctors] = useState([]);
+  const [doctorId, setDoctorId] = useState(() => sessionStorage.getItem('doctor') || '');
+  useEffect(() => { sessionStorage.removeItem('doctor'); }, []);
   const [serviceId, setServiceId] = useState('');
   const [date, setDate] = useState('');
   const [slots, setSlots] = useState([]);
   const [slot, setSlot] = useState('');
   const [note, setNote] = useState(null);
+  const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
   const showError = e => setNote({ type: 'error', text: e.message });
 
+  useEffect(() => { api('/doctors').then(setDoctors).catch(showError); }, []);
   useEffect(() => { api('/services').then(setServices).catch(showError); }, []);
 
-  const loadSlots = useCallback(async value => {
+  const loadSlots = useCallback(async (value, doctor) => {
     setSlot('');
     setSlots([]);
-    if (value) await api(`/slots?date=${value}`).then(setSlots).catch(showError);
+    if (value && doctor) await api(`/slots?date=${value}&doctorId=${doctor}`).then(setSlots).catch(showError);
   }, []);
 
   async function confirm() {
     setBusy(true);
     setNote(null);
     try {
-      await api('/appointments', { method: 'POST', body: { serviceId, date, slot } });
+      setDone(await api('/appointments', { method: 'POST', body: { doctorId, serviceId, date, slot } }));
       setNote({ type: 'success', text: `Request sent for ${date} at ${slot}. Status: pending.` });
     } catch (err) {
       showError(err);
     }
-    await loadSlots(date);
+    await loadSlots(date, doctorId);
     setBusy(false);
   }
+
+  function slip() {
+    const pdf = new jsPDF();
+    [`${SITE.name} - Appointment Slip`, `Booking ID: ${done._id.slice(-6).toUpperCase()}`, `Doctor: ${done.doctorName}`,
+      `Service: ${done.serviceName}`, `Date: ${done.date}  Time: ${done.slot}`, `Fee: Rs. ${done.price}`, 'Status: Pending confirmation']
+      .forEach((line, i) => pdf.text(line, 20, 25 + i * 12));
+    pdf.save('appointment-slip.pdf');
+  }
+  const steps = [['Doctor', doctorId], ['Service', serviceId], ['Date', date], ['Time', slot]];
 
   return (
     <section className="wrap medium">
       <h2>Book an Appointment</h2>
 
+      <ol className="progress">{steps.map(([name, ok]) => <li className={ok ? 'ok' : ''} key={name}>{name}</li>)}</ol>
+      {done && (
+        <div className="popup" role="dialog" aria-label="Booking sent">
+          <div className="card center stack">
+            <span className="tick">✓</span><h3>Booking request sent</h3>
+            <p>{done.doctorName}, {done.date} at {done.slot}</p>
+            <button className="btn" onClick={slip}>Download PDF slip</button>
+            <button className="text" onClick={() => setDone(null)}>Close</button>
+          </div>
+        </div>
+      )}
       <div className="card stack">
-        <h3><span className="num small">1</span> Choose service</h3>
+        <h3>Choose doctor</h3>
+        <div className="choices">
+          {doctors.map(d => (
+            <button key={d._id} className={doctorId === d._id ? 'choice selected' : 'choice'} onClick={() => { setDoctorId(d._id); setNote(null); loadSlots(date, d._id); }}>
+              {d.name}<small>{d.specialty}</small>
+            </button>
+          ))}
+        </div>
+
+        <h3>Choose service</h3>
         <div className="choices">
           {services.map(s => (
             <button key={s._id} className={serviceId === s._id ? 'choice selected' : 'choice'} onClick={() => setServiceId(s._id)}>
@@ -49,22 +85,36 @@ export default function Book() {
           ))}
         </div>
 
-        <h3><span className="num small">2</span> Pick a date</h3>
-        <input type="date" aria-label="Appointment date" min={day(0)} max={day(60)} value={date}
-          onChange={e => { setDate(e.target.value); setNote(null); loadSlots(e.target.value); }} />
-
-        <h3><span className="num small">3</span> Pick a time</h3>
-        {slots.length === 0 && <p className="muted">Select a date to see the time slots.</p>}
-        <div className="slots">
-          {slots.map(s => (
-            <button key={s.time} disabled={!s.available} className={slot === s.time ? 'choice selected' : 'choice'} onClick={() => setSlot(s.time)}>
-              {s.time}
-            </button>
-          ))}
+        <h3>Pick a date</h3>
+        <div className="days">
+          {[0, 1, 2, 3, 4, 5, 6].map(n => {
+            const value = day(n);
+            const d = new Date(`${value}T00:00:00Z`);
+            return (
+              <button key={value} className={date === value ? 'choice selected' : 'choice'} onClick={() => { setDate(value); setNote(null); loadSlots(value, doctorId); }}>
+                {n === 0 ? 'Today' : d.toLocaleDateString('en-IN', { weekday: 'short', timeZone: 'UTC' })}<small>{d.getUTCDate()}/{d.getUTCMonth() + 1}</small>
+              </button>
+            );
+          })}
         </div>
+        <input type="date" aria-label="Appointment date" min={day(0)} max={day(60)} value={date}
+          onChange={e => { setDate(e.target.value); setNote(null); loadSlots(e.target.value, doctorId); }} />
+
+        <h3>Pick a time</h3>
+        {slots.length === 0 && <p className="muted">Select a doctor and date to see the time slots.</p>}
+        {[['Morning', s => s.time < '15:00'], ['Evening', s => s.time >= '15:00']].map(([label, match]) => slots.length > 0 && (
+          <div key={label}>
+            <h4>{label}</h4>
+            <div className="slots">
+              {slots.filter(match).map(s => (
+                <button key={s.time} disabled={!s.available} className={slot === s.time ? 'choice selected' : 'choice'} onClick={() => setSlot(s.time)}>{s.time}</button>
+              ))}
+            </div>
+          </div>
+        ))}
 
         {note && <p className={`note ${note.type}`} role="status">{note.text}</p>}
-        <button className="btn big" disabled={!serviceId || !date || !slot || busy} onClick={confirm}>
+        <button className="btn big" disabled={!doctorId || !serviceId || !date || !slot || busy} onClick={confirm}>
           {busy ? 'Booking...' : 'Confirm Booking'}
         </button>
       </div>

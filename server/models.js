@@ -15,9 +15,22 @@ export const Service = model('Service', new Schema({
   price: { type: Number, required: true, min: 0 },
 }, { timestamps: true }));
 
+export const Doctor = model('Doctor', new Schema({
+  name: { type: String, required: true, maxlength: 60 },
+  specialty: { type: String, required: true, maxlength: 60 },
+  experience: { type: Number, min: 0, default: 0 },
+  fee: { type: Number, required: true, min: 0 },
+  timing: { type: String, maxlength: 60, default: '10 AM - 6 PM' },
+  phone: { type: String, maxlength: 20, default: '' },
+  about: { type: String, maxlength: 300, default: '' },
+  photo: { type: String, maxlength: 300, default: '' },
+}));
+
 const appointmentSchema = new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   serviceName: { type: String, required: true },
+  doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor' },
+  doctorName: String,
   price: { type: Number, required: true },
   date: { type: String, required: true },
   slot: { type: String, required: true },
@@ -26,7 +39,7 @@ const appointmentSchema = new Schema({
 
 // Ek doctor: active booking me ek date + slot sirf ek baar (cancelled ko chhod kar)
 appointmentSchema.index(
-  { date: 1, slot: 1 },
+  { doctorId: 1, date: 1, slot: 1 },
   { unique: true, partialFilterExpression: { status: { $in: ['pending', 'confirmed'] } } },
 );
 
@@ -49,7 +62,7 @@ export const Order = model('Order', new Schema({
   address: { type: String, maxlength: 300 },
   phone: String,
   location: { lat: Number, lng: Number },
-  status: { type: String, enum: ['placed', 'delivered', 'cancelled'], default: 'placed' },
+  status: { type: String, enum: ['placed', 'packed', 'delivered', 'cancelled'], default: 'placed' },
 }, { timestamps: true }));
 
 export const Report = model('Report', new Schema({

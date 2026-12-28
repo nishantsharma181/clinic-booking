@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import Bmi from './Bmi.jsx';
 
 const tips = [
   ['Stay hydrated', 'Drink water regularly through the day.'],
@@ -20,6 +21,7 @@ export default function Care({ user }) {
           {tips.map(([title, text]) => <article className="card" key={title}><h3>{title}</h3><p>{text}</p></article>)}
         </div>
       </section>
+      <Bmi />
       <section className="wrap medium">
         <h2>My Reports</h2>
         {!user && <p className="card center"><a href="#login">Login</a> to see your reports.</p>}

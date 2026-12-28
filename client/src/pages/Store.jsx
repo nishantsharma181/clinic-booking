@@ -93,6 +93,13 @@ export default function Store({ user }) {
             <div>
               <h3>₹{o.total}</h3>
               <p>{o.items.map(i => `${i.name} × ${i.qty}`).join(', ')}</p>
+              {o.status !== 'cancelled' && (
+                <ol className="progress track">
+                  {['placed', 'packed', 'delivered'].map((step, n) => (
+                    <li key={step} className={n <= ['placed', 'packed', 'delivered'].indexOf(o.status) ? 'ok' : ''}>{step}</li>
+                  ))}
+                </ol>
+              )}
             </div>
             <div className="actions">
               <span className={`badge ${o.status}`}>{o.status}</span>
