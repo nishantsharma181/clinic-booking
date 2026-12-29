@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { jsPDF } from 'jspdf';
-import { SITE } from '../site.js';
+import { slipPdf } from '../pdf.js';
+import { PayDemo } from '../widgets.jsx';
 
 // Aaj ki date IST me (YYYY-MM-DD)
 const day = offset => new Date(Date.now() + 5.5 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
@@ -12,12 +12,15 @@ export default function Book() {
   const [doctorId, setDoctorId] = useState(() => sessionStorage.getItem('doctor') || '');
   useEffect(() => { sessionStorage.removeItem('doctor'); }, []);
   const [serviceId, setServiceId] = useState('');
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(() => sessionStorage.getItem('date') || '');
   const [slots, setSlots] = useState([]);
   const [slot, setSlot] = useState('');
   const [note, setNote] = useState(null);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [payment, setPayment] = useState('clinic');
+  const [paying, setPaying] = useState(false);
+  const fee = services.find(s => s._id === serviceId)?.price;
   const showError = e => setNote({ type: 'error', text: e.message });
 
   useEffect(() => { api('/doctors').then(setDoctors).catch(showError); }, []);
@@ -29,11 +32,15 @@ export default function Book() {
     if (value && doctor) await api(`/slots?date=${value}&doctorId=${doctor}`).then(setSlots).catch(showError);
   }, []);
 
+  // home ke booking bar se aaye ho to slots turant dikhao
+  useEffect(() => { sessionStorage.removeItem('date'); loadSlots(date, doctorId); }, []);
+
   async function confirm() {
+    setPaying(false);
     setBusy(true);
     setNote(null);
     try {
-      setDone(await api('/appointments', { method: 'POST', body: { doctorId, serviceId, date, slot } }));
+      setDone(await api('/appointments', { method: 'POST', body: { doctorId, serviceId, date, slot, payment } }));
       setNote({ type: 'success', text: `Request sent for ${date} at ${slot}. Status: pending.` });
     } catch (err) {
       showError(err);
@@ -42,13 +49,6 @@ export default function Book() {
     setBusy(false);
   }
 
-  function slip() {
-    const pdf = new jsPDF();
-    [`${SITE.name} - Appointment Slip`, `Booking ID: ${done._id.slice(-6).toUpperCase()}`, `Doctor: ${done.doctorName}`,
-      `Service: ${done.serviceName}`, `Date: ${done.date}  Time: ${done.slot}`, `Fee: Rs. ${done.price}`, 'Status: Pending confirmation']
-      .forEach((line, i) => pdf.text(line, 20, 25 + i * 12));
-    pdf.save('appointment-slip.pdf');
-  }
   const steps = [['Doctor', doctorId], ['Service', serviceId], ['Date', date], ['Time', slot]];
 
   return (
@@ -61,11 +61,14 @@ export default function Book() {
           <div className="card center stack">
             <span className="tick">✓</span><h3>Booking request sent</h3>
             <p>{done.doctorName}, {done.date} at {done.slot}</p>
-            <button className="btn" onClick={slip}>Download PDF slip</button>
+            <div className="token big"><small>Your token</small><b>{done.token}</b></div>
+            <p>{done.ahead} patient(s) before you that day</p>
+            <button className="btn" onClick={() => slipPdf(done)}>Download PDF slip</button>
             <button className="text" onClick={() => setDone(null)}>Close</button>
           </div>
         </div>
       )}
+      {paying && <PayDemo amount={fee} onPaid={confirm} onClose={() => setPaying(false)} />}
       <div className="card stack">
         <h3>Choose doctor</h3>
         <div className="choices">
@@ -113,8 +116,13 @@ export default function Book() {
           </div>
         ))}
 
+        <h3>Payment</h3>
+        <div className="tabs">
+          {[['clinic', 'Pay at clinic'], ['demo', 'Pay online (Demo)']].map(([id, label]) => <button type="button" key={id} className={payment === id ? 'choice selected' : 'choice'} onClick={() => setPayment(id)}>{label}</button>)}
+        </div>
+
         {note && <p className={`note ${note.type}`} role="status">{note.text}</p>}
-        <button className="btn big" disabled={!doctorId || !serviceId || !date || !slot || busy} onClick={confirm}>
+        <button className="btn big" disabled={!doctorId || !serviceId || !date || !slot || busy} onClick={() => payment === 'demo' ? setPaying(true) : confirm()}>
           {busy ? 'Booking...' : 'Confirm Booking'}
         </button>
       </div>

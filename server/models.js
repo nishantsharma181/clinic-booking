@@ -6,7 +6,14 @@ export const User = model('User', new Schema({
   name: { type: String, required: true, trim: true, maxlength: 60 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true, match: /^\S+@\S+\.\S+$/ },
   password: { type: String, required: true },
-  role: { type: String, enum: ['patient', 'admin'], default: 'patient' },
+  role: { type: String, enum: ['patient', 'doctor', 'admin', 'superadmin'], default: 'patient' },
+  // signup route inhe zaroori karta hai; purane accounts me khali ho sakte hain
+  phone: String,
+  pincode: String,
+  dob: String,
+  doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor' },
+  active: { type: Boolean, default: true },
+  lastLogin: Date,
 }, { timestamps: true }));
 
 export const Service = model('Service', new Schema({
@@ -34,13 +41,16 @@ const appointmentSchema = new Schema({
   price: { type: Number, required: true },
   date: { type: String, required: true },
   slot: { type: String, required: true },
-  status: { type: String, enum: ['pending', 'confirmed', 'cancelled'], default: 'pending' },
+  status: { type: String, enum: ['pending', 'confirmed', 'completed', 'cancelled'], default: 'pending' },
+  payment: { type: String, enum: ['clinic', 'demo'], default: 'clinic' },
+  prescription: { diagnosis: { type: String, maxlength: 300 }, medicines: { type: String, maxlength: 1000 }, advice: { type: String, maxlength: 500 }, date: String },
+  rating: { stars: { type: Number, min: 1, max: 5 }, comment: { type: String, maxlength: 200 } },
 }, { timestamps: true });
 
 // Ek doctor: active booking me ek date + slot sirf ek baar (cancelled ko chhod kar)
 appointmentSchema.index(
   { doctorId: 1, date: 1, slot: 1 },
-  { unique: true, partialFilterExpression: { status: { $in: ['pending', 'confirmed'] } } },
+  { unique: true, partialFilterExpression: { status: { $in: ['pending', 'confirmed', 'completed'] } } },
 );
 
 export const Appointment = model('Appointment', appointmentSchema);
@@ -62,6 +72,7 @@ export const Order = model('Order', new Schema({
   address: { type: String, maxlength: 300 },
   phone: String,
   location: { lat: Number, lng: Number },
+  payment: { type: String, enum: ['cod', 'demo'], default: 'cod' },
   status: { type: String, enum: ['placed', 'packed', 'delivered', 'cancelled'], default: 'placed' },
 }, { timestamps: true }));
 
@@ -76,3 +87,17 @@ export const Enquiry = model('Enquiry', new Schema({
   email: { type: String, required: true, maxlength: 120, match: /^\S+@\S+\.\S+$/ },
   message: { type: String, required: true, maxlength: 1000 },
 }, { timestamps: true }));
+
+// Kisne kab login kiya (90 din baad apne aap delete)
+const logSchema = new Schema({ email: String, role: String, ok: Boolean, at: { type: Date, default: Date.now, expires: 90 * 86400 } });
+export const LoginLog = model('LoginLog', logSchema);
+
+// Website ki details jo super admin panel se badalta hai (sirf ek document)
+export const Setting = model('Setting', new Schema({
+  key: { type: String, unique: true, default: 'site' },
+  phone: { type: String, maxlength: 20 },
+  email: { type: String, maxlength: 120 },
+  address: { type: String, maxlength: 200 },
+  hours: { type: String, maxlength: 60 },
+  notice: { type: String, maxlength: 200 },
+}));

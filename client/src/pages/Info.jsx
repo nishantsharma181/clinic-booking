@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import { SITE, MAP_EMBED, DIRECTIONS } from '../site.js';
+import { SITE, mapEmbed, directions } from '../site.js';
+import { Pin, Phone, Mail, Clock } from '../icons.jsx';
 
 const departments = [
   ['General Medicine', 'Fever, infections and routine health checks.'],
@@ -37,13 +38,13 @@ export default function Info() {
         <div className="card split">
           <div>
             <h3>{SITE.name}</h3>
-            <p>📍 {SITE.address}</p>
-            <p>📞 <a href={`tel:${SITE.phone}`}>{SITE.phone}</a></p>
-            <p>✉️ <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
-            <p>🕙 {SITE.hours}</p>
-            <a className="btn gap" href={DIRECTIONS} target="_blank" rel="noreferrer">Get Directions</a>
+            <p><Pin size={16} /> {SITE.address}</p>
+            <p><Phone size={16} /> <a href={`tel:${SITE.phone}`}>{SITE.phone}</a></p>
+            <p><Mail size={16} /> <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
+            <p><Clock size={16} /> {SITE.hours}</p>
+            <a className="btn gap" href={directions()} target="_blank" rel="noreferrer">Get Directions</a>
           </div>
-          <iframe title="Location map" src={MAP_EMBED} loading="lazy" />
+          <iframe title="Location map" src={mapEmbed()} loading="lazy" />
         </div>
       </section>
       <section className="wrap medium">

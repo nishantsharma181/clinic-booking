@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { PayDemo } from '../widgets.jsx';
 
 export default function Store({ user }) {
   const [items, setItems] = useState([]);
@@ -11,6 +12,8 @@ export default function Store({ user }) {
   const [busy, setBusy] = useState(false);
   const [location, setLocation] = useState(null);
   const [locating, setLocating] = useState(false);
+  const [payment, setPayment] = useState('cod');
+  const [paying, setPaying] = useState(false);
 
   function findMe() {
     if (!navigator.geolocation) return setNote({ type: 'error', text: 'Location is not supported. Type your address.' });
@@ -32,15 +35,20 @@ export default function Store({ user }) {
   const chosen = items.filter(m => cart[m._id] > 0);
   const total = chosen.reduce((sum, m) => sum + m.price * cart[m._id], 0);
 
-  async function order(e) {
+  function order(e) {
     e.preventDefault();
+    if (payment === 'demo') setPaying(true);
+    else place();
+  }
+  async function place() {
+    setPaying(false);
     setBusy(true);
     try {
-      const body = { ...form, location, items: chosen.map(m => ({ id: m._id, qty: cart[m._id] })) };
+      const body = { ...form, location, payment, items: chosen.map(m => ({ id: m._id, qty: cart[m._id] })) };
       await api('/orders', { method: 'POST', body });
       setCart({});
       setLocation(null);
-      setNote({ type: 'success', text: 'Order placed. Pay cash on delivery.' });
+      setNote({ type: 'success', text: payment === 'demo' ? 'Order placed with demo payment.' : 'Order placed. Pay cash on delivery.' });
     } catch (err) { showError(err); }
     load();
     setBusy(false);
@@ -78,20 +86,25 @@ export default function Store({ user }) {
             <input aria-label="Phone" placeholder="10-digit phone" pattern="\d{10}" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} required />
             <input aria-label="Address" placeholder="Full delivery address" minLength={10} maxLength={300} value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} required />
             <button type="button" className="btn outline" onClick={findMe} disabled={locating}>
-              {locating ? 'Finding...' : location ? '✓ Location added' : '📍 Use my location'}
+              {locating ? 'Finding...' : location ? '✓ Location added' : 'Use my location'}
             </button>
             {location && <a href={`https://www.google.com/maps?q=${location.lat},${location.lng}`} target="_blank" rel="noreferrer">Check my location on map</a>}
-            <button className="btn big" disabled={busy}>Place Order (Cash on Delivery)</button>
+            <div className="tabs">
+              {[['cod', 'Cash on delivery'], ['demo', 'Online (Demo)']].map(([id, label]) => <button type="button" key={id} className={payment === id ? 'choice selected' : 'choice'} onClick={() => setPayment(id)}>{label}</button>)}
+            </div>
+            <button className="btn big" disabled={busy}>{busy ? 'Placing...' : payment === 'demo' ? `Pay ₹${total}` : 'Place Order'}</button>
           </> : <a className="btn big" href="#login">Login to order</a>}
         </form>
       )}
+
+      {paying && <PayDemo amount={total} onPaid={place} onClose={() => setPaying(false)} />}
 
       {user && orders.length > 0 && <>
         <h2 className="gap">My Orders</h2>
         {orders.map(o => (
           <article className="card row" key={o._id}>
             <div>
-              <h3>₹{o.total}</h3>
+              <h3>₹{o.total} <small>{o.payment === 'demo' ? 'Demo paid' : 'Cash on delivery'}</small></h3>
               <p>{o.items.map(i => `${i.name} × ${i.qty}`).join(', ')}</p>
               {o.status !== 'cancelled' && (
                 <ol className="progress track">

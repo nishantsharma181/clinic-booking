@@ -1,20 +1,22 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Toast } from '../extras.jsx';
+import { Alerts } from '../widgets.jsx';
 
 const empty = { name: '', description: '', price: '' };
 
 export default function Admin() {
   const [items, setItems] = useState([]);
   const [services, setServices] = useState([]);
+  const [medicines, setMedicines] = useState([]);
   const [form, setForm] = useState(empty);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
   const change = e => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const load = () => Promise.all([api('/appointments'), api('/services')])
-    .then(([a, s]) => { setItems(a); setServices(s); })
+  const load = () => Promise.all([api('/appointments'), api('/services'), api('/inventory')])
+    .then(([a, s, m]) => { setItems(a); setServices(s); setMedicines(m); })
     .catch(e => setError(e.message));
   useEffect(() => { load(); }, []);
 
@@ -43,7 +45,7 @@ export default function Admin() {
   const dates = [...new Set(items.filter(a => a.status !== 'cancelled').map(a => a.date))].sort().slice(-7);
   const perDay = dates.map(d => [d, items.filter(a => a.date === d && a.status !== 'cancelled').length]);
   const max = Math.max(1, ...perDay.map(([, n]) => n));
-  const fees = items.filter(a => a.status === 'confirmed').reduce((sum, a) => sum + a.price, 0);
+  const fees = items.filter(a => ['confirmed', 'completed'].includes(a.status)).reduce((sum, a) => sum + a.price, 0);
   const shown = items.filter(a => (a.user?.name || '').toLowerCase().includes(search.toLowerCase()));
 
   return (
@@ -51,8 +53,10 @@ export default function Admin() {
       <h2>Admin Dashboard</h2>
       {error && <p className="note error">{error}</p>}
 
+      <Alerts items={medicines} />
+
       <div className="grid stats">
-        {['pending', 'confirmed', 'cancelled'].map(s => (
+        {['pending', 'confirmed', 'completed', 'cancelled'].map(s => (
           <div className="card center" key={s}><strong>{count(s)}</strong><span className={`badge ${s}`}>{s}</span></div>
         ))}
       </div>
@@ -62,7 +66,7 @@ export default function Admin() {
         <div className="bars">
           {perDay.map(([d, n]) => <div key={d}><b>{n}</b><i style={{ height: `${(n / max) * 100}px` }} /><small>{d.slice(5)}</small></div>)}
         </div>
-        <p>Fees of confirmed bookings: ₹{fees}</p>
+        <p>Fees of confirmed and completed bookings: ₹{fees}</p>
       </div>
 
       <input className="search" placeholder="Search patient name" aria-label="Search patient" value={search} onChange={e => setSearch(e.target.value)} />
@@ -79,7 +83,7 @@ export default function Admin() {
                 <td><span className={`badge ${a.status}`}>{a.status}</span></td>
                 <td className="actions">
                   {a.status === 'pending' && <button className="btn" onClick={() => setStatus(a._id, 'confirmed')}>Confirm</button>}
-                  {a.status !== 'cancelled' && <button className="btn outline danger" onClick={() => setStatus(a._id, 'cancelled')}>Cancel</button>}
+                  {['pending', 'confirmed'].includes(a.status) && <button className="btn outline danger" onClick={() => setStatus(a._id, 'cancelled')}>Cancel</button>}
                 </td>
               </tr>
             ))}
@@ -98,6 +102,7 @@ export default function Admin() {
       {services.map(s => (
         <div className="card row" key={s._id}>
           <div><h3>{s.name}</h3><p>₹{s.price}</p></div>
+          <button className="btn outline" onClick={() => { const price = window.prompt('New price ₹', s.price); if (price) run(`/services/${s._id}`, { method: 'PATCH', body: { price: Number(price) } }); }}>Edit price</button>
           <button className="btn outline danger" onClick={() => window.confirm('Delete this service?') && run(`/services/${s._id}`, { method: 'DELETE' })}>Delete</button>
         </div>
       ))}

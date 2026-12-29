@@ -3,7 +3,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { User, Medicine, Order, Report, Enquiry } from './models.js';
-import { protect, adminOnly } from './auth.js';
+import { protect, adminOnly, isAdmin } from './auth.js';
 
 const router = express.Router();
 const fail = (res, status, message) => res.status(status).json({ message });
@@ -31,13 +31,18 @@ router.patch('/medicines/:id/stock', protect, adminOnly, async (req, res) => {
   if (!item) return fail(res, 400, 'Stock cannot be changed.');
   res.json(item);
 });
+router.patch('/medicines/:id/price', protect, adminOnly, async (req, res) => {
+  const price = Number(req.body?.price);
+  if (!validId(req.params.id) || !(price >= 0)) return fail(res, 400, 'Enter a valid price.');
+  res.json(await Medicine.findByIdAndUpdate(req.params.id, { price }, { new: true }));
+});
 router.delete('/medicines/:id', protect, adminOnly, async (req, res) => {
   if (!validId(req.params.id)) return fail(res, 400, 'Invalid id.');
   await Medicine.findByIdAndDelete(req.params.id);
   res.json({ message: 'Deleted.' });
 });
 
-// ---------- Orders (cash on delivery) ----------
+// ---------- Orders (cash on delivery ya demo payment) ----------
 router.post('/orders', protect, async (req, res) => {
   const list = Array.isArray(req.body?.items) ? req.body.items : [];
   const address = String(req.body?.address || '').trim();
@@ -63,7 +68,8 @@ router.post('/orders', protect, async (req, res) => {
       items.push({ medicine: m._id, name: m.name, price: m.price, qty });
     }
     const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-    res.status(201).json(await Order.create({ user: req.user._id, items, total, address, phone, location }));
+    const payment = req.body?.payment === 'demo' ? 'demo' : 'cod';
+    res.status(201).json(await Order.create({ user: req.user._id, items, total, address, phone, location, payment }));
   } catch (err) {
     await restock(items);
     if (err.soldOut) return fail(res, 409, 'Some items are out of stock. Please refresh.');
@@ -78,7 +84,7 @@ router.get('/orders', protect, adminOnly, async (req, res) => {
 });
 router.patch('/orders/:id', protect, async (req, res) => {
   const status = String(req.body?.status || '');
-  const admin = req.user.role === 'admin';
+  const admin = isAdmin(req.user);
   if (!validId(req.params.id) || !(status === 'cancelled' || (admin && ['packed', 'delivered'].includes(status)))) {
     return fail(res, 400, 'Invalid request.');
   }

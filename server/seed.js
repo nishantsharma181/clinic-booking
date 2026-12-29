@@ -4,9 +4,18 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { User, Service, Medicine } from './models.js';
 
-const { MONGO_URI, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
+const { MONGO_URI, ADMIN_EMAIL, ADMIN_PASSWORD, SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD } = process.env;
 if (!ADMIN_EMAIL || !ADMIN_PASSWORD || ADMIN_PASSWORD.startsWith('change') || ADMIN_PASSWORD.length < 8) {
   console.error('Set ADMIN_EMAIL and an 8+ character ADMIN_PASSWORD in server/.env');
+  process.exit(1);
+}
+
+if (SUPERADMIN_EMAIL && (!SUPERADMIN_PASSWORD || SUPERADMIN_PASSWORD.startsWith('change') || SUPERADMIN_PASSWORD.length < 8)) {
+  console.error('Set an 8+ character SUPERADMIN_PASSWORD in server/.env');
+  process.exit(1);
+}
+if (SUPERADMIN_EMAIL?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+  console.error('SUPERADMIN_EMAIL aur ADMIN_EMAIL alag rakho.');
   process.exit(1);
 }
 
@@ -16,6 +25,14 @@ await User.findOneAndUpdate(
   { name: 'Admin', password: await bcrypt.hash(ADMIN_PASSWORD, 10), role: 'admin' },
   { upsert: true },
 );
+if (SUPERADMIN_EMAIL) {
+  await User.findOneAndUpdate(
+    { email: SUPERADMIN_EMAIL.toLowerCase() },
+    { name: 'Super Admin', password: await bcrypt.hash(SUPERADMIN_PASSWORD, 10), role: 'superadmin', active: true },
+    { upsert: true },
+  );
+  console.log('Super admin ready.');
+} else console.log('SUPERADMIN_EMAIL nahi mila, super admin nahi bana.');
 if (await Service.countDocuments() === 0) {
   await Service.create([
     { name: 'General Checkup', description: 'Routine health check and doctor consultation.', price: 400 },

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { Alerts } from '../widgets.jsx';
 
 const blank = { name: '', category: '', price: '', stock: '', expiry: '', rx: false };
 const noReport = { email: '', title: '', notes: '' };
@@ -38,7 +39,7 @@ export default function Inventory() {
   const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
   const stats = [
     ['Medicines', items.length],
-    ['Low stock', items.filter(m => m.stock <= m.lowAt).length],
+    ['Low stock', items.filter(m => m.stock <= (m.lowAt ?? 10)).length],
     ['Expiring in 60 days', items.filter(m => m.expiry <= soon).length],
     ['Pending orders', orders.filter(o => ['placed', 'packed'].includes(o.status)).length],
   ];
@@ -50,6 +51,7 @@ export default function Inventory() {
     <section className="wrap">
       <h2>Inventory Dashboard</h2>
       {note && <p className={`note ${note.type}`} role="status">{note.text}</p>}
+      <Alerts items={items} />
       <div className="grid stats">
         {stats.map(([label, n]) => <div className="card center" key={label}><strong>{n}</strong><p>{label}</p></div>)}
       </div>
@@ -71,11 +73,12 @@ export default function Inventory() {
             {items.map(m => (
               <tr key={m._id}>
                 <td>{m.name}<small>{m.category}</small></td>
-                <td>{m.stock} {m.stock <= m.lowAt && <span className="badge cancelled">low</span>}</td>
+                <td>{m.stock} {m.stock === 0 ? <span className="badge cancelled">out</span> : m.stock <= (m.lowAt ?? 10) && <span className="badge pending">low</span>}</td>
                 <td>₹{m.price}</td>
-                <td>{m.expiry}</td>
+                <td>{m.expiry} {m.expiry < new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10) ? <span className="badge cancelled">expired</span> : m.expiry <= soon && <span className="badge orange">soon</span>}</td>
                 <td>
                   <button className="btn outline" onClick={() => changeStock(m._id)}>Stock</button>
+                  <button className="btn outline" onClick={() => { const price = window.prompt('New price ₹', m.price); if (price) run(`/medicines/${m._id}/price`, 'PATCH', { price: Number(price) }); }}>Price</button>
                   <button className="btn outline danger" onClick={() => window.confirm('Delete?') && run(`/medicines/${m._id}`, 'DELETE')}>Delete</button>
                 </td>
               </tr>
@@ -89,10 +92,10 @@ export default function Inventory() {
       {orders.map(o => (
         <article className="card row" key={o._id}>
           <div>
-            <h3>{o.user?.name} · ₹{o.total}</h3>
+            <h3>{o.user?.name} · ₹{o.total} <small>{o.payment === 'demo' ? 'Demo paid' : 'COD'}</small></h3>
             <p>{o.items.map(i => `${i.name} × ${i.qty}`).join(', ')}</p>
             <p>{o.phone} · {o.address}</p>
-            {o.location?.lat != null && <a href={`https://www.google.com/maps?q=${o.location.lat},${o.location.lng}`} target="_blank" rel="noreferrer">📍 Open delivery location</a>}
+            {o.location?.lat != null && <a href={`https://www.google.com/maps?q=${o.location.lat},${o.location.lng}`} target="_blank" rel="noreferrer">Open delivery location</a>}
           </div>
           <div className="actions">
             <span className={`badge ${o.status}`}>{o.status}</span>

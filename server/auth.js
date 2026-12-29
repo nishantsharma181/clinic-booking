@@ -13,11 +13,14 @@ export async function protect(req, res, next) {
     return res.status(401).json({ message: 'Please login again.' });
   }
   req.user = await User.findById(id).select('-password');
-  if (!req.user) return res.status(401).json({ message: 'Please login again.' });
+  if (!req.user || req.user.active === false) return res.status(401).json({ message: 'Please login again.' });
   next();
 }
 
-export function adminOnly(req, res, next) {
-  if (req.user.role !== 'admin') return res.status(403).json({ message: 'Admin access only.' });
-  next();
-}
+const allow = (roles, message) => (req, res, next) =>
+  roles.includes(req.user.role) ? next() : res.status(403).json({ message });
+
+export const isAdmin = user => ['admin', 'superadmin'].includes(user.role);
+export const adminOnly = allow(['admin', 'superadmin'], 'Admin access only.');
+export const superOnly = allow(['superadmin'], 'Super admin access only.');
+export const doctorOnly = allow(['doctor'], 'Doctor access only.');

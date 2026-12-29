@@ -4,12 +4,14 @@ import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
-import { User, Service, Appointment, Doctor } from './models.js';
+import { User, Service, Appointment, Doctor, LoginLog } from './models.js';
 import { createToken, protect, adminOnly } from './auth.js';
 import store from './store.js';
+import panel from './panel.js';
 
 const SLOTS = ['10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '16:00', '16:30', '17:00', '17:30'];
 const ACTIVE = ['pending', 'confirmed'];
+const TAKEN = [...ACTIVE, 'completed']; // ye slot dobara book nahi hote
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.startsWith('change')) {
   console.error('Set a strong JWT_SECRET in server/.env');
@@ -38,20 +40,34 @@ const isFuture = (date, slot) => new Date(`${date}T${slot}:00+05:30`) > new Date
 // ---------- Auth ----------
 const authLimit = rateLimit({ windowMs: 15 * 60000, limit: 30, message: { message: 'Too many attempts. Try later.' } });
 
+// Janm tareekh asli ho, 1900 ke baad aur aaj se pehle
+const validDob = dob => /^\d{4}-\d{2}-\d{2}$/.test(dob) && !Number.isNaN(Date.parse(dob))
+  && new Date(dob).toISOString().slice(0, 10) === dob && dob > '1900-01-01' && new Date(dob) < new Date();
+
 app.post('/api/auth/register', authLimit, async (req, res) => {
-  const name = String(req.body?.name || '').trim();
-  const email = String(req.body?.email || '').trim().toLowerCase();
+  const text = key => String(req.body?.[key] || '').trim();
+  const [name, phone, pincode, dob] = ['name', 'phone', 'pincode', 'dob'].map(text);
+  const email = text('email').toLowerCase();
   const password = String(req.body?.password || '');
   if (!name || !email || password.length < 8) return fail(res, 400, 'Name, email and 8+ character password required.');
+  if (!/^\d{10}$/.test(phone)) return fail(res, 400, 'Enter a 10-digit phone number.');
+  if (!/^[1-9]\d{5}$/.test(pincode)) return fail(res, 400, 'Enter a 6-digit pincode.');
+  if (!validDob(dob)) return fail(res, 400, 'Enter a valid date of birth.');
   if (await User.exists({ email })) return fail(res, 409, 'Email already registered.');
-  const user = await User.create({ name, email, password: await bcrypt.hash(password, 10) });
+  // role yahan se kabhi nahi liya jata: signup se sirf patient banta hai
+  const user = await User.create({ name, email, phone, pincode, dob, password: await bcrypt.hash(password, 10) });
   res.status(201).json({ token: createToken(user), user: publicUser(user) });
 });
 
 app.post('/api/auth/login', authLimit, async (req, res) => {
-  const user = await User.findOne({ email: String(req.body?.email || '').trim().toLowerCase() });
-  const ok = user && await bcrypt.compare(String(req.body?.password || ''), user.password);
-  if (!ok) return fail(res, 401, 'Wrong email or password.');
+  const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 120);
+  const portal = String(req.body?.portal || 'patient');
+  const user = await User.findOne({ email });
+  const ok = Boolean(user && user.active !== false && user.role === portal
+    && await bcrypt.compare(String(req.body?.password || ''), user.password));
+  await LoginLog.create({ email, role: portal.slice(0, 20), ok });
+  if (!ok) return fail(res, 401, 'Wrong email or password for this login type.');
+  await User.updateOne({ _id: user._id }, { lastLogin: new Date() });
   res.json({ token: createToken(user), user: publicUser(user) });
 });
 
@@ -63,6 +79,12 @@ app.post('/api/services', protect, adminOnly, async (req, res) => {
   res.status(201).json(await Service.create({ name, description, price }));
 });
 
+app.patch('/api/services/:id', protect, adminOnly, async (req, res) => {
+  const price = Number(req.body?.price);
+  if (!validId(req.params.id) || !(price >= 0)) return fail(res, 400, 'Enter a valid price.');
+  res.json(await Service.findByIdAndUpdate(req.params.id, { price }, { new: true }));
+});
+
 app.delete('/api/services/:id', protect, adminOnly, async (req, res) => {
   if (!validId(req.params.id)) return fail(res, 400, 'Invalid id.');
   await Service.findByIdAndDelete(req.params.id);
@@ -70,10 +92,25 @@ app.delete('/api/services/:id', protect, adminOnly, async (req, res) => {
 });
 
 // ---------- Doctors ----------
-app.get('/api/doctors', async (req, res) => res.json(await Doctor.find().sort('name')));
+app.get('/api/doctors', async (req, res) => {
+  const [doctors, rated] = await Promise.all([
+    Doctor.find().sort('name').lean(),
+    Appointment.find({ 'rating.stars': { $gte: 1 } }).select('doctorId rating').lean(),
+  ]);
+  res.json(doctors.map(d => {
+    const stars = rated.filter(a => String(a.doctorId) === String(d._id)).map(a => a.rating.stars);
+    return { ...d, ratings: stars.length, stars: stars.length ? Math.round(stars.reduce((x, y) => x + y, 0) / stars.length * 10) / 10 : 0 };
+  }));
+});
 app.post('/api/doctors', protect, adminOnly, async (req, res) => {
   const { name, specialty, experience, fee, timing, phone, about, photo } = req.body ?? {};
   res.status(201).json(await Doctor.create({ name, specialty, experience, fee, timing, phone, about, photo }));
+});
+app.patch('/api/doctors/:id', protect, adminOnly, async (req, res) => {
+  const fee = Number(req.body?.fee);
+  const timing = String(req.body?.timing || '').trim().slice(0, 60);
+  if (!validId(req.params.id) || !(fee >= 0) || !timing) return fail(res, 400, 'Enter fee and timing.');
+  res.json(await Doctor.findByIdAndUpdate(req.params.id, { fee, timing }, { new: true }));
 });
 app.delete('/api/doctors/:id', protect, adminOnly, async (req, res) => {
   if (!validId(req.params.id)) return fail(res, 400, 'Invalid id.');
@@ -82,10 +119,17 @@ app.delete('/api/doctors/:id', protect, adminOnly, async (req, res) => {
 });
 
 // ---------- Appointments ----------
+// Token = din ke slot ka number (badalta nahi); ahead = usi doctor ke pehle wale patient
+async function withToken(a) {
+  const ahead = ACTIVE.includes(a.status)
+    ? await Appointment.countDocuments({ doctorId: a.doctorId, date: a.date, slot: { $lt: a.slot }, status: { $in: ACTIVE } })
+    : 0;
+  return { ...a, token: SLOTS.indexOf(a.slot) + 1, ahead };
+}
 app.get('/api/slots', async (req, res) => {
   const date = String(req.query.date || '');
   if (!validDate(date)) return fail(res, 400, 'Choose a date within the next 60 days.');
-  const booked = await Appointment.find({ doctorId: validId(req.query.doctorId) ? req.query.doctorId : null, date, status: { $in: ACTIVE } }).distinct('slot');
+  const booked = await Appointment.find({ doctorId: validId(req.query.doctorId) ? req.query.doctorId : null, date, status: { $in: TAKEN } }).distinct('slot');
   res.json(SLOTS.map(time => ({ time, available: !booked.includes(time) && isFuture(date, time) })));
 });
 
@@ -101,9 +145,9 @@ app.post('/api/appointments', protect, async (req, res) => {
   }
   try {
     const appointment = await Appointment.create({
-      user: req.user._id, doctorId: doctor._id, doctorName: doctor.name, serviceName: service.name, price: service.price, date, slot,
+      user: req.user._id, doctorId: doctor._id, doctorName: doctor.name, serviceName: service.name, price: service.price, date, slot, payment: req.body?.payment === 'demo' ? 'demo' : 'clinic',
     });
-    res.status(201).json(appointment);
+    res.status(201).json(await withToken(appointment.toObject()));
   } catch (err) {
     if (err.code === 11000) return fail(res, 409, 'This slot was just booked. Choose another.');
     throw err;
@@ -111,7 +155,8 @@ app.post('/api/appointments', protect, async (req, res) => {
 });
 
 app.get('/api/appointments/mine', protect, async (req, res) => {
-  res.json(await Appointment.find({ user: req.user._id }).sort({ date: -1, slot: -1 }));
+  const list = await Appointment.find({ user: req.user._id }).sort({ date: -1, slot: -1 }).lean();
+  res.json(await Promise.all(list.map(withToken)));
 });
 
 app.patch('/api/appointments/:id/cancel', protect, async (req, res) => {
@@ -140,6 +185,7 @@ app.patch('/api/appointments/:id/status', protect, adminOnly, async (req, res) =
 });
 
 app.use('/api', store);
+app.use('/api', panel);
 
 // Express 5 async errors yahan aate hain
 app.use((err, req, res, next) => {

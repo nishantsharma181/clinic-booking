@@ -1,8 +1,30 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Scene, Toast } from '../extras.jsx';
+import { Toast, Stars } from '../extras.jsx';
+import { slipPdf, prescriptionPdf } from '../pdf.js';
 
-export default function MyAppointments() {
+function Rate({ a, onDone }) {
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState('');
+  const [error, setError] = useState('');
+  const send = e => {
+    e.preventDefault();
+    api(`/appointments/${a._id}/rate`, { method: 'POST', body: { stars, comment } }).then(onDone).catch(x => setError(x.message));
+  };
+  return (
+    <form className="rate" onSubmit={send}>
+      <span>Rate your visit:</span>
+      {[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={n <= stars ? 'star on' : 'star'} aria-label={`${n} stars`} onClick={() => setStars(n)}>★</button>)}
+      {stars > 0 && <>
+        <input aria-label="Comment" placeholder="Comment (optional, shown without your name)" maxLength={200} value={comment} onChange={e => setComment(e.target.value)} />
+        <button className="btn">Submit</button>
+      </>}
+      {error && <p className="note error">{error}</p>}
+    </form>
+  );
+}
+
+export default function MyAppointments({ user }) {
   const [items, setItems] = useState(null);
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
@@ -20,19 +42,28 @@ export default function MyAppointments() {
     <section className="wrap medium">
       <h2>My Appointments</h2>
       {error && <p className="note error">{error}</p>}
-      {!items && !error && <p className="muted">Loading...</p>}
-      {items?.length === 0 && <div className="card center"><Scene /><p>No appointments yet. <a href="#book">Book one</a></p></div>}
+      {!items && !error && <p className="muted center">Loading...</p>}
+      {items?.length === 0 && <div className="card center"><p>No appointments yet. <a href="#book">Book one</a></p></div>}
       {items?.map(a => (
-        <article className="card row" key={a._id}>
-          <div>
-            <h3>{a.serviceName}</h3>
-            <p>{a.doctorName}</p>
-            <p>{a.date} at {a.slot} · ₹{a.price}</p>
+        <article className="card gap" key={a._id}>
+          <div className="row">
+            <div className="token"><small>Token</small><b>{a.token}</b></div>
+            <div className="grow">
+              <h3>{a.serviceName}</h3>
+              <p>{a.doctorName}</p>
+              <p>{a.date} at {a.slot} · ₹{a.price} {a.payment === 'demo' && <span className="badge packed">demo paid</span>}</p>
+              {['pending', 'confirmed'].includes(a.status) && <p><b>{a.ahead}</b> patient(s) before you that day</p>}
+            </div>
+            <div className="actions wrap-row">
+              <span className={`badge ${a.status}`}>{a.status}</span>
+              {a.status !== 'cancelled' && <button className="btn outline" onClick={() => slipPdf(a)}>Slip</button>}
+              {a.prescription?.medicines && <button className="btn" onClick={() => prescriptionPdf(a, user.name)}>Prescription</button>}
+              {['pending', 'confirmed'].includes(a.status) && <button className="btn outline danger" onClick={() => cancel(a._id)}>Cancel</button>}
+            </div>
           </div>
-          <div className="actions">
-            <span className={`badge ${a.status}`}>{a.status}</span>
-            {a.status !== 'cancelled' && <button className="btn outline danger" onClick={() => cancel(a._id)}>Cancel</button>}
-          </div>
+          {a.status === 'completed' && (a.rating?.stars
+            ? <p>Your rating: <Stars n={a.rating.stars} /></p>
+            : <Rate a={a} onDone={() => { setToast('Thank you for rating'); load(); }} />)}
         </article>
       ))}
       <Toast text={toast} />
