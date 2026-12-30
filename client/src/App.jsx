@@ -11,20 +11,20 @@ import Store from './pages/Store.jsx';
 import Info from './pages/Info.jsx';
 import Care from './pages/Care.jsx';
 import Inventory from './pages/Inventory.jsx';
-import { Home as House, Steth, Calendar, File, Pin, Phone, Mail, Chat as ChatIcon } from './icons.jsx';
+import Speciality from './pages/Speciality.jsx';
+import DoctorProfile from './pages/DoctorProfile.jsx';
+import Checkup from './pages/Checkup.jsx';
+import Profile from './pages/Profile.jsx';
+import { SearchBox } from './parts.jsx';
+import { SPECIALITIES } from './data.js';
+import { Home as House, Steth, Calendar, File, Phone, Mail, Pin, Clock, Search, User, Chat as ChatIcon } from './icons.jsx';
 import { isOpen, useTime, useReveal } from './extras.jsx';
 import { Chat, stockAlerts } from './widgets.jsx';
 import { api } from './api.js';
 import { SITE, mapEmbed, directions } from './site.js';
 
-const services = [
-  ['book', 'Book Appointment', 'Choose a service, date and time'],
-  ['store', 'Medicines', 'Order online, pay on delivery'],
-  ['info', 'Hospital', 'Departments, map and contact'],
-  ['care', 'Patient Care', 'Health tips, reports and support'],
-];
 const HOME_OF = { patient: 'book', doctor: 'doctor', admin: 'admin', superadmin: 'super' };
-const PRIVATE = ['book', 'my', 'doctor', 'admin', 'inventory', 'super', 'login'];
+const PRIVATE = ['book', 'my', 'profile', 'doctor', 'admin', 'inventory', 'super', 'login'];
 const currentPage = () => window.location.hash.slice(1) || 'home';
 const go = page => { window.location.hash = page; };
 
@@ -36,12 +36,13 @@ export default function App() {
   const [page, setPage] = useState(currentPage);
   const [user, setUser] = useState(savedUser);
   const [open, setOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [, setSettings] = useState(null);
   const [alerts, setAlerts] = useState(0);
   const role = user?.role;
   const isAdmin = role === 'admin' || role === 'superadmin';
   useTime();
-  useEffect(() => { document.documentElement.dataset.page = page; }, [page]);
+  const [name, arg] = page.split('/'); // jaise speciality/dental ya dr/<id>
   useReveal(page);
 
   const applySettings = data => { Object.assign(SITE, data); setSettings({ ...data }); };
@@ -54,7 +55,7 @@ export default function App() {
   }, [page, isAdmin]);
 
   useEffect(() => {
-    const change = () => { setPage(currentPage()); setOpen(false); window.scrollTo(0, 0); };
+    const change = () => { setPage(currentPage()); setOpen(false); setSearching(false); document.activeElement?.blur?.(); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
@@ -79,6 +80,10 @@ export default function App() {
     doctors: [null, <Doctors user={user} />],
     info: [null, <Info />],
     care: [null, <Care user={user} />],
+    speciality: [null, <Speciality slug={arg} key={arg} />],
+    dr: [null, <DoctorProfile id={arg} key={arg} />],
+    checkup: [null, <Checkup />],
+    profile: [['patient'], <Profile />],
     book: [['patient'], <Book />],
     my: [['patient'], <MyAppointments user={user} />],
     doctor: [['doctor'], <DoctorPanel user={user} />],
@@ -88,10 +93,10 @@ export default function App() {
   };
   const message = (title, to, label) => <section className="wrap medium"><div className="card center"><h2>{title}</h2><a className="btn" href={`#${to}`}>{label}</a></div></section>;
   let view = message('Page not found', 'home', 'Go to Home');
-  if (PRIVATE.includes(page) && !user) view = <Auth onLogin={login} />;
-  else if (page === 'login') view = message(`You are logged in as ${user.name}`, HOME_OF[role] || 'home', 'Open my page');
-  else if (pages[page]) {
-    const [roles, element] = pages[page];
+  if (PRIVATE.includes(name) && !user) view = <Auth onLogin={login} />;
+  else if (name === 'login') view = message(`You are logged in as ${user.name}`, HOME_OF[role] || 'home', 'Open my page');
+  else if (pages[name]) {
+    const [roles, element] = pages[name];
     view = !roles || roles.includes(role) ? element : message('This page is for another login type', HOME_OF[role] || 'home', 'Open my page');
   }
 
@@ -100,37 +105,61 @@ export default function App() {
     ...(role === 'doctor' ? [['doctor', 'Patients', File]]
       : isAdmin ? [['admin', 'Bookings', Calendar], [role === 'superadmin' ? 'super' : 'inventory', role === 'superadmin' ? 'Super' : 'Stock', File]]
       : [['book', 'Book', Calendar], ['my', 'My bookings', File]])];
+  const account = role === 'patient' ? [['my', 'My Appointments'], ['profile', 'Profile and Family']]
+    : role === 'doctor' ? [['doctor', 'My Patients']]
+    : isAdmin ? [['admin', 'Admin'], ['inventory', 'Inventory'], ...(role === 'superadmin' ? [['super', 'Super Admin']] : [])] : [];
 
   return (
     <>
+      {SITE.notice && <p className="notice">📢 {SITE.notice}</p>}
+      <div className="topbar">
+        <div className="wrap">
+          <a href="tel:112" className="emergency"><i />Emergency 112</a>
+          <a href={`tel:${SITE.phone}`}><Phone size={14} />{SITE.phone}</a>
+          <span className="spacer" />
+          <span><Clock size={14} />{SITE.hours} <b className={isOpen() ? 'open-now' : 'closed-now'}>{isOpen() ? 'Open now' : 'Closed now'}</b></span>
+          <span className="hide-sm"><Pin size={14} />{SITE.address}</span>
+        </div>
+      </div>
       <header>
-        {SITE.notice && <p className="notice">📢 {SITE.notice}</p>}
         <nav className="wrap">
           <a href="#home" className="logo"><img src="/logo-mark.png" alt="" /> {SITE.name}</a>
+          <button type="button" className="icon-btn mobile" aria-label="Search" onClick={() => setSearching(true)}><Search /></button>
           <button className="menu" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>☰</button>
           <div className={open ? 'links open' : 'links'}>
             {link('home', 'Home')}
-            {link('doctors', 'Doctors')}
             <div className="drop">
-              <button type="button">Services ▾</button>
-              <div className="panel">
-                {services.map(([id, title, text]) => (
-                  <a href={`#${id}`} key={id}><strong>{title}</strong><small>{text}</small></a>
-                ))}
+              <button type="button">Specialities ▾</button>
+              <div className="panel cols">
+                {SPECIALITIES.map(s => <a href={`#speciality/${s.slug}`} key={s.slug}><s.Icon size={18} /><strong>{s.name}</strong></a>)}
               </div>
             </div>
-            {role === 'patient' && link('my', 'My Appointments')}
-            {role === 'doctor' && link('doctor', 'My Patients')}
-            {role === 'superadmin' && link('super', 'Super Admin')}
-            {isAdmin && link('admin', 'Admin')}
-            {isAdmin && link('inventory', <>Inventory {alerts > 0 && <span className="count" title="Stock alerts">{alerts}</span>}</>)}
-            {user
-              ? <button className="btn outline" onClick={logout}>Logout</button>
-              : <a href="#login" className="btn">Login</a>}
+            {link('doctors', 'Doctors')}
+            {link('checkup', 'Health Checkup')}
+            {link('store', 'Medicines')}
+            <div className="drop">
+              <button type="button">More ▾</button>
+              <div className="panel">
+                <a href="#info"><strong>Contact and Map</strong></a>
+                <a href="#care"><strong>Patient Care</strong><small>Health tips, BMI and reports</small></a>
+              </div>
+            </div>
+            <button type="button" className="icon-btn desktop" aria-label="Search" title="Search" onClick={() => setSearching(true)}><Search /></button>
+            {user ? (
+              <div className="drop right">
+                <button type="button" className="account"><User size={18} />{user.name.split(' ')[0]} ▾{alerts > 0 && <span className="count" title="Stock alerts">{alerts}</span>}</button>
+                <div className="panel">
+                  {account.map(([id, label]) => <a href={`#${id}`} key={id}><strong>{label}{id === 'inventory' && alerts > 0 && <span className="count">{alerts}</span>}</strong></a>)}
+                  <button type="button" className="text" onClick={logout}>Logout</button>
+                </div>
+              </div>
+            ) : <a href="#login">Login</a>}
+            <a href="#book" className="btn">Book Appointment</a>
           </div>
         </nav>
       </header>
       <main>{view}</main>
+      {searching && <SearchBox onClose={() => setSearching(false)} />}
       <div className="floating">
         <Chat />
         <a className="sos" href="tel:112" aria-label="Call emergency number 112" title="Emergency 112"><b>112</b></a>
@@ -140,6 +169,7 @@ export default function App() {
         {bottom.map(([id, label, Icon]) => (
           <a href={`#${id}`} key={id} className={page === id ? 'active' : ''}><Icon size={20} />{label}</a>
         ))}
+        <a href={`tel:${SITE.phone}`}><Phone size={20} />Call</a>
       </nav>
       <footer>
         <div className="wrap cta"><h3>Need to see a doctor?</h3><a className="btn big" href="#book">Book Appointment</a></div>
@@ -151,9 +181,9 @@ export default function App() {
             <a href={directions()} target="_blank" rel="noreferrer"><Pin size={16} />{SITE.address} (Directions)</a>
             <iframe title="Clinic location on Google Map" src={mapEmbed()} loading="lazy" />
           </div>
-          <div><h3>{SITE.name}</h3><p>Doctor appointments and medicines online, from one place.</p><p>Hours: {SITE.hours}</p><p className={isOpen() ? 'open-now' : 'closed-now'}>● {isOpen() ? 'Open now' : 'Closed now'}</p></div>
-          <div><h3>Services</h3>{services.map(([id, title]) => <a href={`#${id}`} key={id}>{title}</a>)}</div>
-          <div><h3>Account</h3><a href="#login">Login / Sign up</a><a href="#my">My Appointments</a></div>
+          <div><h3>Specialities</h3>{SPECIALITIES.map(s => <a href={`#speciality/${s.slug}`} key={s.slug}>{s.name}</a>)}</div>
+          <div><h3>Services</h3><a href="#book">Book Appointment</a><a href="#checkup">Health Checkup</a><a href="#store">Medicines</a><a href="#care">Patient Care</a><a href="#info">Contact and Map</a></div>
+          <div><h3>Account</h3><a href="#login">Login / Sign up</a><a href="#my">My Appointments</a><a href="#profile">Profile and Family</a><p>Hours: {SITE.hours}</p></div>
         </div>
         <p>© {new Date().getFullYear()} {SITE.name} · <button type="button" className="text" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Back to top</button></p>
       </footer>

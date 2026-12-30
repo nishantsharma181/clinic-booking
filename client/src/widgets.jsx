@@ -5,6 +5,7 @@ import { SITE } from './site.js';
 const symptoms = [
   ['Fever', 'General Physician'], ['Cough or cold', 'General Physician'], ['Headache', 'General Physician'], ['Stomach pain', 'General Physician'],
   ['Tooth pain', 'Dentist'], ['Bleeding gums', 'Dentist'], ['Skin rash', 'Dermatologist'], ['Acne', 'Dermatologist'], ['Hair fall', 'Dermatologist'],
+  ['Child is unwell', 'Pediatrician'], ['Eye redness', 'Ophthalmologist'], ['Back or joint pain', 'Physiotherapist'], ['Period problem', 'Gynecologist'], ['High BP', 'Cardiologist'],
   ['Chest pain or breathing trouble', 'urgent'],
 ];
 export function SymptomHelper() {

@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { User, Service, Appointment, Doctor, LoginLog } from './models.js';
+import extra, { RELATIONS, seedExtras } from './extra.js';
 import { createToken, protect, adminOnly } from './auth.js';
 import store from './store.js';
 import panel from './panel.js';
@@ -36,6 +37,7 @@ function validDate(date) {
   return date >= today && d - new Date(`${today}T00:00:00Z`) <= 60 * 86400000;
 }
 const isFuture = (date, slot) => new Date(`${date}T${slot}:00+05:30`) > new Date();
+const todayIST = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
 // ---------- Auth ----------
 const authLimit = rateLimit({ windowMs: 15 * 60000, limit: 30, message: { message: 'Too many attempts. Try later.' } });
@@ -76,7 +78,9 @@ app.get('/api/services', async (req, res) => res.json(await Service.find().sort(
 
 app.post('/api/services', protect, adminOnly, async (req, res) => {
   const { name, description, price } = req.body ?? {};
-  res.status(201).json(await Service.create({ name, description, price }));
+  const category = req.body?.category === 'package' ? 'package' : 'consult';
+  const includes = (Array.isArray(req.body?.includes) ? req.body.includes : []).map(x => String(x).trim().slice(0, 60)).filter(Boolean).slice(0, 15);
+  res.status(201).json(await Service.create({ name, description, price, category, includes }));
 });
 
 app.patch('/api/services/:id', protect, adminOnly, async (req, res) => {
@@ -93,13 +97,17 @@ app.delete('/api/services/:id', protect, adminOnly, async (req, res) => {
 
 // ---------- Doctors ----------
 app.get('/api/doctors', async (req, res) => {
-  const [doctors, rated] = await Promise.all([
+  const today = todayIST();
+  const [doctors, rated, taken] = await Promise.all([
     Doctor.find().sort('name').lean(),
     Appointment.find({ 'rating.stars': { $gte: 1 } }).select('doctorId rating').lean(),
+    Appointment.find({ date: today, status: { $in: TAKEN } }).select('doctorId slot').lean(),
   ]);
   res.json(doctors.map(d => {
     const stars = rated.filter(a => String(a.doctorId) === String(d._id)).map(a => a.rating.stars);
-    return { ...d, ratings: stars.length, stars: stars.length ? Math.round(stars.reduce((x, y) => x + y, 0) / stars.length * 10) / 10 : 0 };
+    const booked = taken.filter(a => String(a.doctorId) === String(d._id)).map(a => a.slot);
+    const nextSlot = (d.leaves || []).includes(today) ? '' : SLOTS.find(t => !booked.includes(t) && isFuture(today, t)) || '';
+    return { ...d, nextSlot, ratings: stars.length, stars: stars.length ? Math.round(stars.reduce((x, y) => x + y, 0) / stars.length * 10) / 10 : 0 };
   }));
 });
 app.post('/api/doctors', protect, adminOnly, async (req, res) => {
@@ -124,13 +132,22 @@ async function withToken(a) {
   const ahead = ACTIVE.includes(a.status)
     ? await Appointment.countDocuments({ doctorId: a.doctorId, date: a.date, slot: { $lt: a.slot }, status: { $in: ACTIVE } })
     : 0;
-  return { ...a, token: SLOTS.indexOf(a.slot) + 1, ahead };
+  // aaj ki booking me: doctor kis token tak dekh chuke hain
+  let serving = 0;
+  if (ACTIVE.includes(a.status) && a.date === todayIST()) {
+    const done = await Appointment.find({ doctorId: a.doctorId, date: a.date, status: 'completed' }).select('slot').lean();
+    serving = Math.max(0, ...done.map(d => SLOTS.indexOf(d.slot) + 1));
+  }
+  return { ...a, token: SLOTS.indexOf(a.slot) + 1, ahead, serving };
 }
 app.get('/api/slots', async (req, res) => {
   const date = String(req.query.date || '');
   if (!validDate(date)) return fail(res, 400, 'Choose a date within the next 60 days.');
-  const booked = await Appointment.find({ doctorId: validId(req.query.doctorId) ? req.query.doctorId : null, date, status: { $in: TAKEN } }).distinct('slot');
-  res.json(SLOTS.map(time => ({ time, available: !booked.includes(time) && isFuture(date, time) })));
+  const doctorId = validId(req.query.doctorId) ? req.query.doctorId : null;
+  const doctor = doctorId && await Doctor.findById(doctorId);
+  const leave = Boolean(doctor?.leaves?.includes(date));
+  const booked = await Appointment.find({ doctorId, date, status: { $in: TAKEN } }).distinct('slot');
+  res.json(SLOTS.map(time => ({ time, leave, available: !leave && !booked.includes(time) && isFuture(date, time) })));
 });
 
 app.post('/api/appointments', protect, async (req, res) => {
@@ -143,8 +160,18 @@ app.post('/api/appointments', protect, async (req, res) => {
   if (!doctor || !service || !validDate(date) || !SLOTS.includes(slot) || !isFuture(date, slot)) {
     return fail(res, 400, 'Please choose a valid doctor, service, date and time.');
   }
+  if (doctor.leaves?.includes(date)) return fail(res, 409, 'The doctor is on leave that day. Choose another date.');
+  const who = {};
+  if (req.body?.patient) {
+    const name = String(req.body.patient.name || '').trim().slice(0, 60);
+    const relation = String(req.body.patient.relation || '');
+    const age = Number(req.body.patient.age);
+    if (!name || !RELATIONS.includes(relation) || !Number.isInteger(age) || age < 0 || age > 120) return fail(res, 400, 'Check the family member details.');
+    Object.assign(who, { patientName: name, patientRelation: relation, patientAge: age });
+  }
   try {
     const appointment = await Appointment.create({
+      ...who,
       user: req.user._id, doctorId: doctor._id, doctorName: doctor.name, serviceName: service.name, price: service.price, date, slot, payment: req.body?.payment === 'demo' ? 'demo' : 'clinic',
     });
     res.status(201).json(await withToken(appointment.toObject()));
@@ -186,6 +213,7 @@ app.patch('/api/appointments/:id/status', protect, adminOnly, async (req, res) =
 
 app.use('/api', store);
 app.use('/api', panel);
+app.use('/api', extra);
 
 // Express 5 async errors yahan aate hain
 app.use((err, req, res, next) => {
@@ -205,7 +233,8 @@ try {
       { name: 'Dr. Sample Verma', specialty: 'Dentist', experience: 6, fee: 600, about: 'Sample profile.' },
       { name: 'Dr. Sample Khan', specialty: 'Dermatologist', experience: 10, fee: 500, about: 'Sample profile.' },
     ]);
-  } // unique index pehle ban jaye
+  }
+  await seedExtras(); // naye sample packages aur doctors, sirf ek baar
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 } catch (err) {

@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Avatar, Skeleton, Stars } from '../extras.jsx';
+import { Skeleton } from '../extras.jsx';
+import { DoctorCard } from '../parts.jsx';
 import { SymptomHelper } from '../widgets.jsx';
-
-// photo link ho to wahi, warna public/doctors/<surname>.jpg, warna illustration
-function Photo({ d, i }) {
-  const [failed, setFailed] = useState(false);
-  const src = d.photo || `/doctors/${d.name.trim().split(/\s+/).pop().toLowerCase()}.jpg`;
-  return failed ? <Avatar i={i} /> : <img className="avatar" src={src} alt={`${d.name} (photo)`} onError={() => setFailed(true)} />;
-}
 
 export default function Doctors({ user }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState(null);
   const [query, setQuery] = useState(() => sessionStorage.getItem('speciality') || '');
   useEffect(() => {
     sessionStorage.removeItem('speciality');
@@ -65,38 +58,14 @@ export default function Doctors({ user }) {
           <button className="btn">Add doctor</button>
         </form>
       )}
-      <div className="grid">
+      <div className="docs">
         {loading && <Skeleton />}
         {shown.map(d => (
-          <article className="card center" key={d._id}>
-            <Photo d={d} i={items.indexOf(d)} />
-            <h3>{d.name}</h3>
-            <p>{d.specialty} · {d.experience} years</p>
-            <p>{d.ratings ? <><Stars n={d.stars} /> {d.stars} ({d.ratings})</> : <small>No ratings yet</small>}</p>
-            <p>{d.timing}</p>
-            {d.phone && <p><a href={`tel:${d.phone}`}>{d.phone}</a></p>}
-            <p>{d.about}</p>
-            <strong>₹{d.fee}</strong>
-            <button className="btn outline" onClick={() => setProfile(d)}>View profile</button>
-            <a className="btn" href="#book" onClick={() => sessionStorage.setItem('doctor', d._id)}>Book Appointment</a>
+          <DoctorCard d={d} key={d._id}>
             {admin && <><button className="btn outline" onClick={() => edit(d)}>Edit</button><button className="btn outline danger" onClick={() => remove(d._id)}>Delete</button></>}
-          </article>
+          </DoctorCard>
         ))}
       </div>
-      <a className="btn sticky-book" href="#book">Book Appointment</a>
-      {profile && (
-        <div className="popup" role="dialog" aria-label={profile.name}>
-          <div className="card center stack">
-            <h3>{profile.name}</h3>
-            <p>{profile.specialty} · {profile.experience} years</p>
-            <p>Timing: {profile.timing}</p>
-            <p>{profile.about}</p>
-            <strong>Fee ₹{profile.fee}</strong>
-            <a className="btn" href="#book" onClick={() => sessionStorage.setItem('doctor', profile._id)}>Book Appointment</a>
-            <button className="text" onClick={() => setProfile(null)}>Close</button>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

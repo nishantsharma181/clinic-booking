@@ -17,7 +17,7 @@ function make(title, lines, file) {
 }
 
 export const slipPdf = a => make('Appointment Slip', [
-  `Booking ID: ${a._id.slice(-6).toUpperCase()}`, `Token number: ${a.token}`, `Doctor: ${a.doctorName}`,
+  `Booking ID: ${a._id.slice(-6).toUpperCase()}`, `Token number: ${a.token}`, ...(a.patientName ? [`Patient: ${a.patientName} (${a.patientRelation})`] : []), `Doctor: ${a.doctorName}`,
   `Service: ${a.serviceName}`, `Date: ${a.date}  Time: ${a.slot}`,
   `Fee: Rs. ${a.price} (${a.payment === 'demo' ? 'demo payment, no real money' : 'pay at clinic'})`,
 ], 'appointment-slip.pdf');
@@ -27,3 +27,19 @@ export const prescriptionPdf = (a, patient) => make('Prescription', [
   `Diagnosis: ${a.prescription.diagnosis || '-'}`, ' ', 'Medicines:', ...a.prescription.medicines.split('\n'), ' ',
   `Advice: ${a.prescription.advice || '-'}`,
 ], 'prescription.pdf');
+
+// Phone ke calendar me jodne ke liye .ics file (30 minute, IST)
+export function addToCalendar(a) {
+  const stamp = d => d.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const start = new Date(`${a.date}T${a.slot}:00+05:30`);
+  const text = v => String(v).replace(/([\\,;])/g, '\\$1');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nexavise//EN', 'BEGIN:VEVENT', `UID:${a._id}@nexavise`,
+    `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(start)}`, `DTEND:${stamp(new Date(+start + 1800000))}`,
+    `SUMMARY:${text(`${a.doctorName} - ${a.serviceName}`)}`, `LOCATION:${text(`${SITE.name}, ${SITE.address}`)}`,
+    'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Appointment', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  link.download = 'appointment.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}

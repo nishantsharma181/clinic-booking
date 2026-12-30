@@ -14,6 +14,20 @@ export default function DoctorPanel({ user }) {
   const load = () => api('/doctor/appointments').then(setItems).catch(e => setError(e.message));
   useEffect(() => { load(); }, []);
 
+  const [leaves, setLeaves] = useState([]);
+  const [leaveDate, setLeaveDate] = useState('');
+  const [leaveNote, setLeaveNote] = useState('');
+  useEffect(() => { api('/doctor/leaves').then(setLeaves).catch(() => {}); }, []);
+  async function leave(method, date) {
+    setError('');
+    try {
+      const data = await api(method === 'POST' ? '/doctor/leaves' : `/doctor/leaves/${date}`, { method, body: method === 'POST' ? { date } : undefined });
+      setLeaves(data.leaves);
+      setLeaveNote(data.booked ? `${data.booked} booking(s) already exist on ${date}. Please call those patients or cancel them.` : '');
+      setLeaveDate('');
+    } catch (e) { setError(e.message); }
+  }
+
   async function run(path, method, body) {
     setError('');
     try { await api(`/doctor/appointments/${path}`, { method, body }); await load(); return true; }
@@ -52,7 +66,7 @@ export default function DoctorPanel({ user }) {
         <article className="card gap" key={a._id}>
           <div className="row">
             <div>
-              <h3>{a.user?.name || 'Patient'} <small>{age(a.user?.dob)}</small></h3>
+              <h3>{a.patientName || a.user?.name || 'Patient'} <small>{a.patientName ? `${a.patientAge} yrs · ${a.patientRelation} of ${a.user?.name}` : age(a.user?.dob)}</small></h3>
               <p>{a.date} at {a.slot} · {a.serviceName}</p>
               {a.user?.phone && <p><a href={`tel:${a.user.phone}`}>{a.user.phone}</a></p>}
             </div>
@@ -60,7 +74,7 @@ export default function DoctorPanel({ user }) {
               <span className={`badge ${a.status}`}>{a.status}</span>
               {a.status === 'pending' && <button className="btn" onClick={() => run(a._id, 'PATCH', { status: 'confirmed' })}>Confirm</button>}
               {['confirmed', 'completed'].includes(a.status) && a.date <= today() && <button className="btn" onClick={() => start(a)}>{a.status === 'completed' ? 'Edit prescription' : 'Write prescription'}</button>}
-              {a.status === 'completed' && <button className="btn outline" onClick={() => prescriptionPdf(a, a.user?.name)}>PDF</button>}
+              {a.status === 'completed' && <button className="btn outline" onClick={() => prescriptionPdf(a, a.patientName || a.user?.name)}>PDF</button>}
               {['pending', 'confirmed'].includes(a.status) && <button className="btn outline danger" onClick={() => window.confirm('Cancel this appointment?') && run(a._id, 'PATCH', { status: 'cancelled' })}>Cancel</button>}
             </div>
           </div>
@@ -74,6 +88,16 @@ export default function DoctorPanel({ user }) {
           )}
         </article>
       ))}
+      <div className="card stack gap">
+        <h3>My leave days</h3>
+        <p>Patients cannot book you on these dates.</p>
+        <form className="actions wrap-row" onSubmit={e => { e.preventDefault(); leave('POST', leaveDate); }}>
+          <input className="grow" type="date" aria-label="Leave date" min={today()} required value={leaveDate} onChange={e => setLeaveDate(e.target.value)} />
+          <button className="btn">Add leave</button>
+        </form>
+        {leaveNote && <p className="note error">{leaveNote}</p>}
+        <div className="chips start">{leaves.map(d => <button type="button" className="choice" key={d} onClick={() => leave('DELETE', d)} title="Remove">{d} ✕</button>)}</div>
+      </div>
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Toast, Stars } from '../extras.jsx';
-import { slipPdf, prescriptionPdf } from '../pdf.js';
+import { slipPdf, prescriptionPdf, addToCalendar } from '../pdf.js';
 
 function Rate({ a, onDone }) {
   const [stars, setStars] = useState(0);
@@ -29,7 +29,8 @@ export default function MyAppointments({ user }) {
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
   const load = () => api('/appointments/mine').then(setItems).catch(e => setError(e.message));
-  useEffect(() => { load(); }, []);
+  // har 30 second me token ki position taza hoti hai
+  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, []);
 
   async function cancel(id) {
     if (!window.confirm('Cancel this appointment?')) return;
@@ -50,14 +51,15 @@ export default function MyAppointments({ user }) {
             <div className="token"><small>Token</small><b>{a.token}</b></div>
             <div className="grow">
               <h3>{a.serviceName}</h3>
-              <p>{a.doctorName}</p>
+              <p>{a.doctorName}{a.patientName && <> · For <b>{a.patientName}</b> ({a.patientRelation})</>}</p>
               <p>{a.date} at {a.slot} · ₹{a.price} {a.payment === 'demo' && <span className="badge packed">demo paid</span>}</p>
-              {['pending', 'confirmed'].includes(a.status) && <p><b>{a.ahead}</b> patient(s) before you that day</p>}
+              {['pending', 'confirmed'].includes(a.status) && <p className="live"><i /> <b>{a.ahead}</b> patient(s) before you{a.serving > 0 && <> · Token {a.serving} seen</>}</p>}
             </div>
             <div className="actions wrap-row">
               <span className={`badge ${a.status}`}>{a.status}</span>
+              {['pending', 'confirmed'].includes(a.status) && <button className="btn outline" onClick={() => addToCalendar(a)}>Calendar</button>}
               {a.status !== 'cancelled' && <button className="btn outline" onClick={() => slipPdf(a)}>Slip</button>}
-              {a.prescription?.medicines && <button className="btn" onClick={() => prescriptionPdf(a, user.name)}>Prescription</button>}
+              {a.prescription?.medicines && <button className="btn" onClick={() => prescriptionPdf(a, a.patientName || user.name)}>Prescription</button>}
               {['pending', 'confirmed'].includes(a.status) && <button className="btn outline danger" onClick={() => cancel(a._id)}>Cancel</button>}
             </div>
           </div>

@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 
-export const Avatar = ({ i = 0 }) => (
-  <svg className="avatar" viewBox="0 0 100 100" aria-hidden="true">
-    <rect width="100" height="100" fill={['#007ba7', '#1d4ed8', '#0f766e'][i % 3]} />
-    <path d="M18 100c2-26 15-36 32-36s30 10 32 36z" fill="#fff" />
-    <circle cx="50" cy="40" r="19" fill="#d9a27c" />
-    <path d="M30 40c-2-30 42-30 40 0-6-12-28-8-40 0z" fill="#1f2937" />
-    <path d="M38 67v14a9 9 0 0 0 18 0v-4M62 67v10" stroke="#334155" strokeWidth="3" fill="none" />
-  </svg>
-);
 const istHour = () => new Date(Date.now() + 5.5 * 3600000).getUTCHours();
 export const isOpen = () => istHour() >= 10 && istHour() < 18;
 
@@ -37,37 +28,9 @@ export const greeting = () => {
 // ---------- Animations ----------
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function Typer({ words }) {
-  const [n, setN] = useState(0);
-  const [len, setLen] = useState(words[0].length);
-  const [erase, setErase] = useState(true);
-  useEffect(() => {
-    if (calm()) return undefined;
-    const word = words[n];
-    const full = erase && len === word.length;
-    const t = setTimeout(() => {
-      if (!erase && len === word.length) setErase(true);
-      else if (erase && len === 0) { setErase(false); setN((n + 1) % words.length); }
-      else setLen(len + (erase ? -1 : 1));
-    }, full ? 2200 : erase ? 40 : len === word.length ? 0 : 80);
-    return () => clearTimeout(t);
-  }, [n, len, erase]);
-  return <em className="typer" aria-label={words.join(', ')}>{words[n].slice(0, len) || '\u00a0'}</em>;
-}
-
 export const Words = ({ text }) => (
   <h2 className="words">{text.split(' ').map((w, i) => <span key={i} style={{ transitionDelay: `${i * 110}ms` }}>{w} </span>)}</h2>
 );
-
-export function Counter({ to }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    let i = 0;
-    const t = setInterval(() => { i += 1; setN(Math.round(to * i / 20)); if (i >= 20) clearInterval(t); }, 45);
-    return () => clearInterval(t);
-  }, [to]);
-  return <strong>{n}</strong>;
-}
 
 // Scroll karne par content aata hai. JS na chale to sab pehle jaisa dikhta hai.
 export function useReveal(page) {

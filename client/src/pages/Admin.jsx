@@ -3,20 +3,21 @@ import { api } from '../api.js';
 import { Toast } from '../extras.jsx';
 import { Alerts } from '../widgets.jsx';
 
-const empty = { name: '', description: '', price: '' };
+const empty = { name: '', description: '', price: '', category: 'consult', includes: '' };
 
 export default function Admin() {
   const [items, setItems] = useState([]);
   const [services, setServices] = useState([]);
   const [medicines, setMedicines] = useState([]);
+  const [calls, setCalls] = useState([]);
   const [form, setForm] = useState(empty);
   const [search, setSearch] = useState('');
   const [toast, setToast] = useState('');
   const [error, setError] = useState('');
   const change = e => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const load = () => Promise.all([api('/appointments'), api('/services'), api('/inventory')])
-    .then(([a, s, m]) => { setItems(a); setServices(s); setMedicines(m); })
+  const load = () => Promise.all([api('/appointments'), api('/services'), api('/inventory'), api('/callbacks')])
+    .then(([a, s, m, c]) => { setItems(a); setServices(s); setMedicines(m); setCalls(c); })
     .catch(e => setError(e.message));
   useEffect(() => { load(); }, []);
 
@@ -35,7 +36,7 @@ export default function Admin() {
 
   async function addService(e) {
     e.preventDefault();
-    const body = { ...form, price: Number(form.price) };
+    const body = { ...form, price: Number(form.price), includes: form.includes.split(',') };
     if (await run('/services', { method: 'POST', body })) setForm(empty);
   }
 
@@ -46,7 +47,7 @@ export default function Admin() {
   const perDay = dates.map(d => [d, items.filter(a => a.date === d && a.status !== 'cancelled').length]);
   const max = Math.max(1, ...perDay.map(([, n]) => n));
   const fees = items.filter(a => ['confirmed', 'completed'].includes(a.status)).reduce((sum, a) => sum + a.price, 0);
-  const shown = items.filter(a => (a.user?.name || '').toLowerCase().includes(search.toLowerCase()));
+  const shown = items.filter(a => `${a.user?.name || ''} ${a.patientName || ''}`.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <section className="wrap">
@@ -76,7 +77,7 @@ export default function Admin() {
           <tbody>
             {shown.map(a => (
               <tr key={a._id}>
-                <td>{a.user?.name}<small>{a.user?.email}</small></td>
+                <td>{a.patientName || a.user?.name}<small>{a.patientName ? `${a.patientRelation} of ${a.user?.name}` : a.user?.email}</small></td>
                 <td>{a.serviceName}<small>{a.doctorName}</small></td>
                 <td>{a.date}</td>
                 <td>{a.slot}</td>
@@ -92,11 +93,26 @@ export default function Admin() {
         {items.length === 0 && <p className="muted">No bookings yet.</p>}
       </div>
 
-      <h2>Services</h2>
+      <h2>Call Back Requests</h2>
+      {calls.length === 0 && <p className="card center gap">No requests yet.</p>}
+      {calls.map(c => (
+        <div className="card row" key={c._id}>
+          <div><h3>{c.name}</h3><p><a href={`tel:${c.phone}`}>{c.phone}</a> · {c.topic || 'Any speciality'}</p></div>
+          {c.done ? <span className="badge confirmed">called</span>
+            : <button className="btn" onClick={() => run(`/callbacks/${c._id}`, { method: 'PATCH' })}>Mark as called</button>}
+        </div>
+      ))}
+
+      <h2 className="gap">Services and Packages</h2>
       <form className="card inline" onSubmit={addService}>
         <input name="name" placeholder="Service name" value={form.name} onChange={change} maxLength={60} required />
         <input name="description" placeholder="Short description" value={form.description} onChange={change} maxLength={200} />
         <input name="price" type="number" min="0" placeholder="Price ₹" value={form.price} onChange={change} required />
+        <select name="category" aria-label="Type" value={form.category} onChange={change}>
+          <option value="consult">Consultation</option>
+          <option value="package">Health package</option>
+        </select>
+        {form.category === 'package' && <input name="includes" placeholder="Tests included, comma separated" value={form.includes} onChange={change} />}
         <button className="btn">Add</button>
       </form>
       {services.map(s => (

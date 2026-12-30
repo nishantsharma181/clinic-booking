@@ -14,12 +14,15 @@ export const User = model('User', new Schema({
   doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor' },
   active: { type: Boolean, default: true },
   lastLogin: Date,
+  family: [{ name: String, relation: String, age: Number }],
 }, { timestamps: true }));
 
 export const Service = model('Service', new Schema({
   name: { type: String, required: true, trim: true, maxlength: 60 },
   description: { type: String, trim: true, maxlength: 200, default: '' },
   price: { type: Number, required: true, min: 0 },
+  category: { type: String, enum: ['consult', 'package'], default: 'consult' },
+  includes: [String], // health package me kya kya hai
 }, { timestamps: true }));
 
 export const Doctor = model('Doctor', new Schema({
@@ -31,10 +34,15 @@ export const Doctor = model('Doctor', new Schema({
   phone: { type: String, maxlength: 20, default: '' },
   about: { type: String, maxlength: 300, default: '' },
   photo: { type: String, maxlength: 300, default: '' },
+  leaves: [String], // chhutti ki tareekh YYYY-MM-DD
 }));
 
 const appointmentSchema = new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  // family member ke liye booking ho to uska naam; khali matlab khud
+  patientName: String,
+  patientRelation: String,
+  patientAge: Number,
   serviceName: { type: String, required: true },
   doctorId: { type: Schema.Types.ObjectId, ref: 'Doctor' },
   doctorName: String,
@@ -101,3 +109,10 @@ export const Setting = model('Setting', new Schema({
   hours: { type: String, maxlength: 60 },
   notice: { type: String, maxlength: 200 },
 }));
+
+export const Callback = model('Callback', new Schema({
+  name: { type: String, required: true, trim: true, maxlength: 60 },
+  phone: { type: String, required: true, match: /^\d{10}$/ },
+  topic: { type: String, maxlength: 100, default: '' },
+  done: { type: Boolean, default: false },
+}, { timestamps: true }));

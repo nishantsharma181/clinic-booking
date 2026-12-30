@@ -1,14 +1,9 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { SITE, mapEmbed, directions } from '../site.js';
+import { SPECIALITIES } from '../data.js';
 import { Pin, Phone, Mail, Clock } from '../icons.jsx';
 
-const departments = [
-  ['General Medicine', 'Fever, infections and routine health checks.'],
-  ['Dental', 'Cleaning, cavities and oral care.'],
-  ['Dermatology', 'Skin, hair and allergy concerns.'],
-  ['Pharmacy', 'Medicines with cash on delivery.'],
-];
 const empty = { name: '', email: '', message: '' };
 
 export default function Info() {
@@ -30,7 +25,8 @@ export default function Info() {
       <section className="wrap">
         <h2>Departments</h2>
         <div className="grid">
-          {departments.map(([name, text]) => <article className="card" key={name}><h3>{name}</h3><p>{text}</p></article>)}
+          {SPECIALITIES.map(s => <a className="card" href={`#speciality/${s.slug}`} key={s.slug}><h3>{s.name}</h3><p>{s.text}</p></a>)}
+          <a className="card" href="#store"><h3>Pharmacy</h3><p>Medicines with cash on delivery.</p></a>
         </div>
       </section>
       <section className="wrap">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { slipPdf } from '../pdf.js';
+import { slipPdf, addToCalendar } from '../pdf.js';
 import { PayDemo } from '../widgets.jsx';
 
 // Aaj ki date IST me (YYYY-MM-DD)
@@ -11,7 +11,11 @@ export default function Book() {
   const [doctors, setDoctors] = useState([]);
   const [doctorId, setDoctorId] = useState(() => sessionStorage.getItem('doctor') || '');
   useEffect(() => { sessionStorage.removeItem('doctor'); }, []);
-  const [serviceId, setServiceId] = useState('');
+  const [serviceId, setServiceId] = useState(() => sessionStorage.getItem('service') || '');
+  useEffect(() => { sessionStorage.removeItem('service'); }, []);
+  const [family, setFamily] = useState([]);
+  const [who, setWho] = useState('');
+  useEffect(() => { api('/me').then(m => setFamily(m.family || [])).catch(() => {}); }, []);
   const [date, setDate] = useState(() => sessionStorage.getItem('date') || '');
   const [slots, setSlots] = useState([]);
   const [slot, setSlot] = useState('');
@@ -40,7 +44,7 @@ export default function Book() {
     setBusy(true);
     setNote(null);
     try {
-      setDone(await api('/appointments', { method: 'POST', body: { doctorId, serviceId, date, slot, payment } }));
+      setDone(await api('/appointments', { method: 'POST', body: { doctorId, serviceId, date, slot, payment, patient: family.find(m => m._id === who) } }));
       setNote({ type: 'success', text: `Request sent for ${date} at ${slot}. Status: pending.` });
     } catch (err) {
       showError(err);
@@ -60,16 +64,24 @@ export default function Book() {
         <div className="popup" role="dialog" aria-label="Booking sent">
           <div className="card center stack">
             <span className="tick">✓</span><h3>Booking request sent</h3>
-            <p>{done.doctorName}, {done.date} at {done.slot}</p>
+            <p>{done.doctorName}, {done.date} at {done.slot}{done.patientName && ` for ${done.patientName}`}</p>
             <div className="token big"><small>Your token</small><b>{done.token}</b></div>
             <p>{done.ahead} patient(s) before you that day</p>
             <button className="btn" onClick={() => slipPdf(done)}>Download PDF slip</button>
+            <button className="btn outline" onClick={() => addToCalendar(done)}>Add to calendar</button>
             <button className="text" onClick={() => setDone(null)}>Close</button>
           </div>
         </div>
       )}
       {paying && <PayDemo amount={fee} onPaid={confirm} onClose={() => setPaying(false)} />}
       <div className="card stack">
+        <label>Appointment for
+          <select value={who} onChange={e => setWho(e.target.value)}>
+            <option value="">Myself</option>
+            {family.map(m => <option key={m._id} value={m._id}>{m.name} ({m.relation})</option>)}
+          </select>
+        </label>
+        <a className="small" href="#profile">+ Add a family member</a>
         <h3>Choose doctor</h3>
         <div className="choices">
           {doctors.map(d => (
@@ -104,6 +116,7 @@ export default function Book() {
           onChange={e => { setDate(e.target.value); setNote(null); loadSlots(e.target.value, doctorId); }} />
 
         <h3>Pick a time</h3>
+        {slots[0]?.leave && <p className="note error">The doctor is on leave that day. Choose another date.</p>}
         {slots.length === 0 && <p className="muted">Select a doctor and date to see the time slots.</p>}
         {[['Morning', s => s.time < '15:00'], ['Evening', s => s.time >= '15:00']].map(([label, match]) => slots.length > 0 && (
           <div key={label}>

@@ -17,3 +17,10 @@ export const Chat = make(<path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5A8 8 0 1 1
 export const Phone = make(<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" />);
 export const Mail = make(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m4 7 8 6 8-6" /></>);
 export const Clock = make(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
+export const Tooth = make(<path d="M7 3c2 0 3 1 5 1s3-1 5-1c2.5 0 4 2 3.5 5-.4 2.5-1.5 3.5-2 6-.5 3-1 7-2.5 7s-1.5-6-4-6-2.500 6-4 6-2-4-2.5-7c-.5-2.500-1.600-3.500-2-6C3 5 4.500 3 7 3z" />);
+export const Face = make(<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5c2 2 5 2 7 0M9 9.5h.01M15 9.5h.01" /></>);
+export const Child = make(<><circle cx="12" cy="12" r="9" /><path d="M12 3c2 1 2 3.500 0 3.500M9 11h.01M15 11h.01M9.500 15.500c1.500 1 3.500 1 5 0" /></>);
+export const Eye = make(<><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></>);
+export const Body = make(<><circle cx="13" cy="4.500" r="2" /><path d="M5 21l5-6 1-6 6 3 3-2M11 9 6 11M10 15l5 2v4" /></>);
+export const Women = make(<><circle cx="12" cy="8" r="5.500" /><path d="M12 13.500V22M8.500 18h7" /></>);
+export const Search = make(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);

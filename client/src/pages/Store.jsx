@@ -53,6 +53,21 @@ export default function Store({ user }) {
     load();
     setBusy(false);
   }
+  // purane order ki dawa cart me; jo ab nahi mil sakti wo chhoot jati hai
+  function again(o) {
+    const next = {};
+    let skipped = 0;
+    for (const i of o.items) {
+      const m = items.find(x => x._id === i.medicine && !x.rx && x.stock > 0);
+      if (m) next[m._id] = Math.min(i.qty, m.stock, 10); else skipped += 1;
+    }
+    setCart(next);
+    setForm({ phone: o.phone || '', address: o.address || '' });
+    setNote(Object.keys(next).length
+      ? { type: 'success', text: `Added to cart${skipped ? `, ${skipped} item(s) not available` : ''}. Check and place the order.` }
+      : { type: 'error', text: 'These medicines are not available now.' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   const cancel = id => api(`/orders/${id}`, { method: 'PATCH', body: { status: 'cancelled' } }).then(load).catch(showError);
 
   return (
@@ -116,6 +131,7 @@ export default function Store({ user }) {
             </div>
             <div className="actions">
               <span className={`badge ${o.status}`}>{o.status}</span>
+              <button className="btn outline" onClick={() => again(o)}>Order again</button>
               {o.status === 'placed' && <button className="btn outline danger" onClick={() => cancel(o._id)}>Cancel</button>}
             </div>
           </article>
