@@ -185,7 +185,7 @@ export default function App() {
           </div>
           <div><h3>Specialities</h3>{SPECIALITIES.map(s => <a href={`#speciality/${s.slug}`} key={s.slug}>{s.name}</a>)}</div>
           <div><h3>Services</h3><a href="#book">Book Appointment</a><a href="#checkup">Health Checkup</a><a href="#store">Medicines</a><a href="#care">Patient Care</a><a href="#membership">Membership</a><a href="#schedule">Doctor Timing</a><a href="#gallery">Photo Gallery</a><a href="#about">About and Certificates</a><a href="#info">Contact and Map</a></div>
-          <div><h3>Account</h3><a href="#login">Login / Sign up</a><a href="#my">My Appointments</a><a href="#profile">Profile and Family</a><p>OPD: {SITE.hours}<br />Emergency: 24x7</p><Social /></div>
+          <div><h3>Account</h3><a href="#login">Login / Sign up</a><a href="#my">My Appointments</a><a href="#profile">Profile and Family</a><p>OPD: 24*7</p> {SITE.hours}<br />Emergency: 24x7</p><Social /></div>
         </div>
         <p className="reg">{SITE.regNo && <>Reg. No: {SITE.regNo} · </>}{SITE.gstNo && <>GSTIN: {SITE.gstNo}</>}</p>
         <p>© {new Date().getFullYear()} {SITE.name} · <button type="button" className="text" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Back to top</button></p>
