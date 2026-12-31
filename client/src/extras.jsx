@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 
@@ -29,7 +30,7 @@ export const greeting = () => {
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const Words = ({ text }) => (
-  <h2 className="words">{text.split(' ').map((w, i) => <span key={i} style={{ transitionDelay: `${i * 110}ms` }}>{w} </span>)}</h2>
+  <h2 className="words">{t(text).split(' ').map((w, i) => <span key={i} style={{ transitionDelay: `${i * 110}ms` }}>{w} </span>)}</h2>
 );
 
 // Scroll karne par content aata hai. JS na chale to sab pehle jaisa dikhta hai.

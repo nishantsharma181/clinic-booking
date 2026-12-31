@@ -21,7 +21,7 @@ export default function Speciality({ slug }) {
           <div className="tabs three">
             {['Treatments', 'Doctors', 'Questions'].map(t => <button type="button" key={t} className={tab === t ? 'choice selected' : 'choice'} onClick={() => setTab(t)}>{t}</button>)}
           </div>
-          {tab === 'Treatments' && <div className="grid gap">{s.treatments.map(t => <div className="card" key={t}><h3>{t}</h3><p>Talk to our {s.doctor.toLowerCase()} about it.</p></div>)}</div>}
+          {tab === 'Treatments' && <div className="grid gap">{s.treatments.map(t => <div className="card" key={t}><h3>{t}</h3><p>{`Talk to our ${s.doctor.toLowerCase()} about it.`}</p></div>)}</div>}
           {tab === 'Doctors' && <div className="gap">
             {error && <p className="note error">{error}</p>}
             {!doctors && <p className="muted">Loading...</p>}

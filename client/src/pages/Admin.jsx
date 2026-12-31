@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Toast } from '../extras.jsx';
 import { Alerts } from '../widgets.jsx';
-import { RxQueue, Articles } from '../adminparts.jsx';
+import { RxQueue, Articles, DailyReport } from '../adminparts.jsx';
 
 const empty = { name: '', description: '', price: '', category: 'consult', includes: '' };
 
@@ -94,6 +94,7 @@ export default function Admin() {
         {items.length === 0 && <p className="muted">No bookings yet.</p>}
       </div>
 
+      <DailyReport appointments={items} />
       <RxQueue />
       <h2 className="gap">Call Back Requests</h2>
       {calls.length === 0 && <p className="card center gap">No requests yet.</p>}

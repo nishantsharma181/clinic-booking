@@ -29,7 +29,7 @@ export default function Profile() {
       <h2>My Profile</h2>
       {error && <p className="note error" role="alert">{error}</p>}
       <form className="card stack" onSubmit={e => { e.preventDefault(); run('/me', 'PATCH', form, 'Profile saved'); }}>
-        <p>{me.email}{me.dob && ` · Born ${me.dob}`}</p>
+        <p>{me.email}{me.dob && <span>{`Born ${me.dob}`}</span>}</p>
         <label>Full name<input required maxLength={60} {...field(form, setForm, 'name')} /></label>
         <div className="two">
           <label>Phone<input required pattern="\d{10}" maxLength={10} {...field(form, setForm, 'phone')} /></label>
@@ -50,7 +50,7 @@ export default function Profile() {
         <input aria-label="Member name" placeholder="Name" required maxLength={60} {...field(member, setMember, 'name')} />
         <select aria-label="Relation" required {...field(member, setMember, 'relation')}>
           <option value="">Relation</option>
-          {RELATIONS.map(r => <option key={r}>{r}</option>)}
+          {RELATIONS.map(r => <option key={r} value={r}>{r}</option>)}
         </select>
         <input aria-label="Age" type="number" min="0" max="120" placeholder="Age" required {...field(member, setMember, 'age')} />
         <button className="btn">Add member</button>

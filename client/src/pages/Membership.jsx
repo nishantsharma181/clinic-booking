@@ -32,7 +32,7 @@ export default function Membership({ user }) {
           <article className="card center" key={p.name}>
             <h3>{p.name}</h3>
             <strong>₹{p.price} / year</strong>
-            <p>{p.discount}% off on medicine orders</p>
+            <p>{`${p.discount}% off on medicine orders`}</p>
             {user?.role === 'patient'
               ? <button className="btn" disabled={mine?.name === p.name} onClick={() => setPay(p)}>{mine?.name === p.name ? 'Active' : 'Join'}</button>
               : <a className="btn" href="#login">Login as patient</a>}

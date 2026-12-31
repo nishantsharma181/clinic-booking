@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
+import { dailyReport } from './pdf.js';
+import { day } from './data.js';
 
 export function RxQueue() {
   const [items, setItems] = useState([]);
@@ -66,5 +68,21 @@ export function Articles() {
         </div>
       ))}
     </>
+  );
+}
+
+export function DailyReport({ appointments }) {
+  const [date, setDate] = useState(() => day(0));
+  const [error, setError] = useState('');
+  const download = () => api('/orders').then(orders => dailyReport(date, appointments, orders)).catch(e => setError(e.message));
+  return (
+    <div className="card stack gap">
+      <h3>Daily Report</h3>
+      <div className="actions wrap-row">
+        <input className="grow" type="date" aria-label="Report date" value={date} onChange={e => setDate(e.target.value)} />
+        <button type="button" className="btn" disabled={!date} onClick={download}>Download PDF</button>
+      </div>
+      {error && <p className="note error">{error}</p>}
+    </div>
   );
 }

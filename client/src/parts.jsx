@@ -19,7 +19,7 @@ export function DocPhoto({ d, big }) {
 }
 
 export const Availability = ({ d }) => d.nextSlot
-  ? <span className="avail">● Available today {d.nextSlot}</span>
+  ? <span className="avail">{`● Available today ${d.nextSlot}`}</span>
   : <span className="avail off">● No slot today</span>;
 
 export const bookDoctor = id => sessionStorage.setItem('doctor', id);
@@ -74,8 +74,8 @@ export function CallBack({ topic = '' }) {
       <input aria-label="Phone number" placeholder="10-digit phone" pattern="\d{10}" inputMode="numeric" maxLength={10} required {...field('phone')} />
       <select aria-label="Speciality" {...field('topic')}>
         <option value="">Any speciality</option>
-        {SPECIALITIES.map(s => <option key={s.slug}>{s.name}</option>)}
-        <option>Health Checkup</option>
+        {SPECIALITIES.map(s => <option key={s.slug} value={s.name}>{s.name}</option>)}
+        <option value="Health Checkup">Health Checkup</option>
       </select>
       {note && <p className={`note ${note.type}`} role="status">{note.text}</p>}
       <button className="btn big" disabled={busy}>{busy ? 'Sending...' : 'Call me back'}</button>

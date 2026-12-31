@@ -30,6 +30,12 @@ export default function Book() {
 
   useEffect(() => { api('/doctors').then(setDoctors).catch(showError); }, []);
   useEffect(() => { api('/services').then(setServices).catch(showError); }, []);
+  // "Book again" se aaye ho to wahi service chun lo
+  useEffect(() => {
+    const name = sessionStorage.getItem('serviceName');
+    const found = name && services.find(s => s.name === name);
+    if (found) { setServiceId(found._id); sessionStorage.removeItem('serviceName'); }
+  }, [services]);
 
   const loadSlots = useCallback(async (value, doctor) => {
     setSlot('');

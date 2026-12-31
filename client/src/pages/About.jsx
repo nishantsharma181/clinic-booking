@@ -14,7 +14,7 @@ export default function About() {
       <section className="wrap two-col">
         <div className="card">
           <h3>Registration details</h3>
-          {rows.map(([label, value]) => <p key={label}>{label}: <b>{value || 'To be updated'}</b></p>)}
+          {rows.map(([label, value]) => <p key={label}><span>{`${label}:`}</span> <b>{value || 'To be updated'}</b></p>)}
           <h3 className="gap">Empanelment</h3>
           {empanel.length ? <div className="chips start">{empanel.map(x => <span className="tag" key={x}>{x}</span>)}</div> : <p>To be updated</p>}
         </div>

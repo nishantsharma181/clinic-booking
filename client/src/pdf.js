@@ -68,3 +68,18 @@ export function reminderIcs({ name, time, start, days }) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+
+// Admin: ek din ki booking aur order ek PDF me
+export function dailyReport(date, appointments, orders) {
+  const booked = appointments.filter(a => a.date === date).sort((a, b) => a.slot.localeCompare(b.slot));
+  const istDay = d => new Date(+new Date(d) + 5.5 * 3600000).toISOString().slice(0, 10);
+  const placed = orders.filter(o => istDay(o.createdAt) === date);
+  const sum = list => list.reduce((total, x) => total + x, 0);
+  make(`Daily Report ${date}`, [
+    `Bookings: ${booked.length}  |  Completed: ${booked.filter(a => a.status === 'completed').length}  |  Cancelled: ${booked.filter(a => a.status === 'cancelled').length}`,
+    `Fees (confirmed and completed): Rs. ${sum(booked.filter(a => ['confirmed', 'completed'].includes(a.status)).map(a => a.price))}`,
+    ' ', ...booked.map(a => `${a.slot}  ${a.patientName || a.user?.name || 'Patient'}  -  ${a.doctorName}  (${a.status})`),
+    ' ', `Medicine orders: ${placed.length}  |  Value: Rs. ${sum(placed.filter(o => o.status !== 'cancelled').map(o => o.total))}`,
+    ...placed.map(o => `${o.user?.name || 'Patient'}: ${o.items.map(i => `${i.name} x ${i.qty}`).join(', ')} - Rs. ${o.total} (${o.status})`),
+  ], `report-${date}.pdf`);
+}

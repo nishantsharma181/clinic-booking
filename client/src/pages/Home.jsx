@@ -7,6 +7,7 @@ import { DoctorCard, CallBack, useDoctors } from '../parts.jsx';
 import { SPECIALITIES, day } from '../data.js';
 import { Calendar, Pill, Phone, Steth, Shield } from '../icons.jsx';
 import { Facilities, WhyUs } from '../sections.jsx';
+import { Photos } from './Gallery.jsx';
 import { t } from '../i18n.js';
 
 const slides = [
@@ -44,9 +45,9 @@ function Slider({ user, free }) {
         : <img key={n} className={n === i ? 'hero-img on' : 'hero-img'} src={`/photos/hero${n + 1}.jpg`} alt="" onError={() => setMissing(m => ({ ...m, [n]: true }))} />)}
       <div className="shade" />
       {missing[i] && <div className="holder">Photo: <b>hero{i + 1}.jpg</b></div>}
-      {free > 0 && <a className="today-card" href="#doctors"><i /><b>{free} doctor{free > 1 ? 's' : ''}</b><span>available today</span></a>}
+      {free > 0 && <a className="today-card" href="#doctors"><i /><b>{`${free} doctor${free > 1 ? 's' : ''}`}</b><span>available today</span></a>}
       <div className="wrap hero-text" key={i}>
-        <span className="eyebrow">{greeting()}{user ? `, ${user.name.split(' ')[0]}` : ''} · {SITE.name}</span>
+        <span className="eyebrow"><span>{greeting()}</span>{user ? `, ${user.name.split(' ')[0]}` : ''} · {SITE.name}</span>
         <h1>{title}</h1>
         <p>{text}</p>
         <div className="actions wrap-row">
@@ -135,6 +136,11 @@ export default function Home({ user }) {
       )}
 
       <Facilities />
+      <section className="wrap">
+        <Words text="Photo Gallery" />
+        <Photos limit={4} />
+        <p className="center gap"><a className="btn outline" href="#gallery">See all photos</a></p>
+      </section>
       <SymptomHelper />
       <Reviews />
 

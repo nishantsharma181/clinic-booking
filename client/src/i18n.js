@@ -1,20 +1,49 @@
-// Menu, home aur booking ke liye Hindi. Jo shabd yahan nahi hai wo English me dikhta hai.
-const HI = {
-  'Home': 'होम', 'Specialities': 'विभाग', 'Doctors': 'डॉक्टर', 'Health Checkup': 'हेल्थ चेकअप', 'Medicines': 'दवाइयाँ', 'More': 'और',
-  'Login': 'लॉगिन', 'Logout': 'लॉगआउट', 'Book Appointment': 'अपॉइंटमेंट बुक करें', 'Find a Doctor': 'डॉक्टर खोजें', 'Book': 'बुक', 'My bookings': 'मेरी बुकिंग', 'Call': 'कॉल',
-  'About and Certificates': 'हमारे बारे में और सर्टिफिकेट', 'Contact and Map': 'संपर्क और नक्शा', 'Patient Care': 'मरीज़ देखभाल', 'Medicine Membership': 'दवा मेंबरशिप',
-  'Medicine Reminder': 'दवा रिमाइंडर', 'Health Blog': 'हेल्थ ब्लॉग', 'Token Display': 'टोकन स्क्रीन', 'My Appointments': 'मेरी अपॉइंटमेंट', 'Profile and Family': 'प्रोफ़ाइल और परिवार',
-  'Order Medicines': 'दवा मंगाएँ', 'Home delivery': 'घर पर डिलीवरी', 'By speciality': 'विभाग के अनुसार', 'Choose a package': 'पैकेज चुनें', 'Emergency': 'इमरजेंसी',
-  'Our Specialities': 'हमारे विभाग', 'Our Doctors': 'हमारे डॉक्टर', 'Why choose us': 'हमें क्यों चुनें', 'Our Facilities': 'हमारी सुविधाएँ',
-  'Health Checkup Packages': 'हेल्थ चेकअप पैकेज', 'Book in 3 easy steps': '3 आसान कदमों में बुकिंग', 'Common Questions': 'आम सवाल', 'Find slots': 'समय देखें',
-  'Doctor': 'डॉक्टर', 'Date': 'तारीख', 'Any doctor': 'कोई भी डॉक्टर', 'Book an Appointment': 'अपॉइंटमेंट बुक करें', 'Appointment for': 'किसके लिए',
-  'Myself': 'खुद के लिए', 'Choose doctor': 'डॉक्टर चुनें', 'Choose service': 'सेवा चुनें', 'Pick a date': 'तारीख चुनें', 'Pick a time': 'समय चुनें',
-  'Payment': 'भुगतान', 'Confirm Booking': 'बुकिंग पक्की करें', '24x7 Emergency': '24x7 इमरजेंसी',
-};
+import { HI, PATTERNS } from './hindi.js';
+
 const saved = () => { try { return localStorage.getItem('lang'); } catch { return ''; } };
 export const LANG = saved() === 'hi' ? 'hi' : 'en';
 export const t = text => (LANG === 'hi' && HI[text]) || text;
 export function switchLang() {
   try { localStorage.setItem('lang', LANG === 'hi' ? 'en' : 'hi'); } catch { return; }
-  window.location.reload();
+  window.location.reload(); // reload se wapas English me aana aasaan hai
+}
+
+function translate(value) {
+  const key = value.trim().replace(/\s+/g, ' ');
+  if (!key) return value;
+  let out = HI[key];
+  if (!out) {
+    const found = PATTERNS.find(([re]) => re.test(key));
+    if (found) out = found[1](key.match(found[0]));
+  }
+  return out ? value.replace(value.trim(), () => out) : value;
+}
+
+const ATTRS = ['placeholder', 'aria-label', 'title'];
+function walk(node) {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const parent = node.parentElement;
+    // bina value wale <option> ka text hi server ko jata hai, use mat badlo
+    if (!parent || parent.closest('textarea, script, style, .me') || (parent.tagName === 'OPTION' && !parent.hasAttribute('value'))) return;
+    const next = translate(node.nodeValue);
+    if (next !== node.nodeValue) node.nodeValue = next;
+    return;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return;
+  for (const name of ATTRS) {
+    const value = node.getAttribute(name);
+    if (value) { const next = translate(value); if (next !== value) node.setAttribute(name, next); }
+  }
+  node.childNodes.forEach(walk);
+}
+
+// Hindi chuni ho to screen par jo bhi naya aaye use badalte raho
+export function startHindi() {
+  if (LANG !== 'hi') return;
+  document.documentElement.lang = 'hi';
+  walk(document.body);
+  new MutationObserver(list => list.forEach(change => {
+    if (change.type === 'childList') change.addedNodes.forEach(walk);
+    else walk(change.target);
+  })).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
 }

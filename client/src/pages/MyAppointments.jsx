@@ -87,6 +87,7 @@ export default function MyAppointments({ user }) {
               <span className={`badge ${a.status}`}>{a.status}</span>
               {['pending', 'confirmed'].includes(a.status) && <button className="btn outline" onClick={() => addToCalendar(a)}>Calendar</button>}
               {['pending', 'confirmed'].includes(a.status) && <button className="btn outline" onClick={() => setMoving(a._id)}>Reschedule</button>}
+              {['completed', 'cancelled'].includes(a.status) && <a className="btn" href="#book" onClick={() => { sessionStorage.setItem('doctor', a.doctorId); sessionStorage.setItem('serviceName', a.serviceName); }}>Book again</a>}
               {a.status !== 'cancelled' && <button className="btn outline" onClick={() => setQr(a)}>QR</button>}
               {a.status !== 'cancelled' && <a className="btn outline" href={`https://wa.me/?text=${encodeURIComponent(message(a))}`} target="_blank" rel="noreferrer">WhatsApp</a>}
               {a.status !== 'cancelled' && <button className="btn outline" onClick={() => slipPdf(a)}>Slip</button>}

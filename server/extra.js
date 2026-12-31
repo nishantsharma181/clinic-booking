@@ -62,6 +62,19 @@ router.delete('/doctor/leaves/:date', protect, doctorOnly, async (req, res) => {
   res.json({ leaves });
 });
 
+// ---------- Weekly off (doctor khud ya admin) ----------
+const days = value => (Array.isArray(value) && value.every(n => Number.isInteger(n) && n >= 0 && n <= 6) ? [...new Set(value)].sort() : null);
+async function saveOff(res, id, value) {
+  const offDays = days(value);
+  if (!offDays || offDays.length > 6) return fail(res, 400, 'Choose up to 6 days.');
+  const doctor = validId(id) && await Doctor.findByIdAndUpdate(id, { offDays }, { new: true });
+  if (!doctor) return fail(res, 404, 'Doctor profile not found.');
+  res.json({ offDays });
+}
+router.get('/doctor/offdays', protect, doctorOnly, async (req, res) => res.json((await myDoctor(req))?.offDays || []));
+router.put('/doctor/offdays', protect, doctorOnly, (req, res) => saveOff(res, String(req.user.doctorId || ''), req.body?.offDays));
+router.put('/doctors/:id/offdays', protect, adminOnly, (req, res) => saveOff(res, req.params.id, req.body?.offDays));
+
 // ---------- Call back request ----------
 const limit = rateLimit({ windowMs: 15 * 60000, limit: 5, message: { message: 'Too many requests. Try later.' } });
 router.post('/callbacks', limit, async (req, res) => {

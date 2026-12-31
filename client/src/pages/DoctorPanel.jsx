@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { prescriptionPdf } from '../pdf.js';
+import { WeekOff } from '../weekoff.jsx';
 
 const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 const age = dob => dob ? `${Math.floor((Date.now() - new Date(dob)) / 31557600000)} yrs` : '';
@@ -51,7 +52,7 @@ export default function DoctorPanel({ user }) {
   return (
     <section className="wrap medium">
       <h2>Doctor Dashboard</h2>
-      <p className="center muted">Welcome, {user.name}</p>
+      <p className="center muted"><span>Welcome,</span> {user.name}</p>
       {error && <p className="note error">{error}</p>}
       <div className="grid stats">
         {[["Today's patients", todays.length], ['Waiting for confirm', all.filter(a => a.status === 'pending').length], ['Completed', all.filter(a => a.status === 'completed').length]]
@@ -88,6 +89,7 @@ export default function DoctorPanel({ user }) {
           )}
         </article>
       ))}
+      <WeekOff />
       <div className="card stack gap">
         <h3>My leave days</h3>
         <p>Patients cannot book you on these dates.</p>

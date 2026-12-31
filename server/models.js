@@ -36,6 +36,7 @@ export const Doctor = model('Doctor', new Schema({
   about: { type: String, maxlength: 300, default: '' },
   photo: { type: String, maxlength: 300, default: '' },
   leaves: [String], // chhutti ki tareekh YYYY-MM-DD
+  offDays: [Number], // har hafte ki chhutti: 0 = Sunday
 }));
 
 const appointmentSchema = new Schema({

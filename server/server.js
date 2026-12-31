@@ -40,6 +40,7 @@ function validDate(date) {
   return date >= today && d - new Date(`${today}T00:00:00Z`) <= 60 * 86400000;
 }
 const isFuture = (date, slot) => new Date(`${date}T${slot}:00+05:30`) > new Date();
+const isOff = (doctor, date) => Boolean(doctor?.leaves?.includes(date) || doctor?.offDays?.includes(new Date(`${date}T00:00:00Z`).getUTCDay()));
 const todayIST = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
 // ---------- Auth ----------
@@ -109,7 +110,7 @@ app.get('/api/doctors', async (req, res) => {
   res.json(doctors.map(d => {
     const stars = rated.filter(a => String(a.doctorId) === String(d._id)).map(a => a.rating.stars);
     const booked = taken.filter(a => String(a.doctorId) === String(d._id)).map(a => a.slot);
-    const nextSlot = (d.leaves || []).includes(today) ? '' : SLOTS.find(t => !booked.includes(t) && isFuture(today, t)) || '';
+    const nextSlot = isOff(d, today) ? '' : SLOTS.find(t => !booked.includes(t) && isFuture(today, t)) || '';
     return { ...d, nextSlot, ratings: stars.length, stars: stars.length ? Math.round(stars.reduce((x, y) => x + y, 0) / stars.length * 10) / 10 : 0 };
   }));
 });
@@ -148,7 +149,7 @@ app.get('/api/slots', async (req, res) => {
   if (!validDate(date)) return fail(res, 400, 'Choose a date within the next 60 days.');
   const doctorId = validId(req.query.doctorId) ? req.query.doctorId : null;
   const doctor = doctorId && await Doctor.findById(doctorId);
-  const leave = Boolean(doctor?.leaves?.includes(date));
+  const leave = isOff(doctor, date);
   const booked = await Appointment.find({ doctorId, date, status: { $in: TAKEN } }).distinct('slot');
   res.json(SLOTS.map(time => ({ time, leave, available: !leave && !booked.includes(time) && isFuture(date, time) })));
 });
@@ -163,7 +164,7 @@ app.post('/api/appointments', protect, async (req, res) => {
   if (!doctor || !service || !validDate(date) || !SLOTS.includes(slot) || !isFuture(date, slot)) {
     return fail(res, 400, 'Please choose a valid doctor, service, date and time.');
   }
-  if (doctor.leaves?.includes(date)) return fail(res, 409, 'The doctor is on leave that day. Choose another date.');
+  if (isOff(doctor, date)) return fail(res, 409, 'The doctor is on leave that day. Choose another date.');
   const who = {};
   if (req.body?.patient) {
     const name = String(req.body.patient.name || '').trim().slice(0, 60);
@@ -198,7 +199,7 @@ app.patch('/api/appointments/:id/reschedule', protect, async (req, res) => {
   const old = await Appointment.findOne(mine);
   if (!old) return fail(res, 404, 'Appointment not found.');
   const doctor = await Doctor.findById(old.doctorId);
-  if (doctor?.leaves?.includes(date)) return fail(res, 409, 'The doctor is on leave that day. Choose another date.');
+  if (isOff(doctor, date)) return fail(res, 409, 'The doctor is on leave that day. Choose another date.');
   try {
     const item = await Appointment.findOneAndUpdate(mine, { date, slot, status: 'pending' }, { new: true });
     res.json(await withToken(item.toObject()));

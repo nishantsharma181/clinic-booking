@@ -131,7 +131,7 @@ export default function Store({ user }) {
       <RxUpload user={user} />
       {chosen.length > 0 && (
         <button type="button" className="btn cartbar" onClick={() => document.getElementById('cart')?.scrollIntoView({ behavior: 'smooth' })}>
-          Cart: {chosen.reduce((n, m) => n + cart[m._id], 0)} item(s) · ₹{payable} →
+          {`Cart: ${chosen.reduce((n, m) => n + cart[m._id], 0)} item(s) · ₹${payable} →`}
         </button>
       )}
 

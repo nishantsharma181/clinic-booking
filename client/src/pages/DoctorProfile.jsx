@@ -20,7 +20,7 @@ export default function DoctorProfile({ id }) {
         <div>
           <Availability d={d} />
           <h2 className="left">{d.name}</h2>
-          <p>{d.specialty} · {d.experience} years experience</p>
+          <p><span>{d.specialty}</span> · <span>{`${d.experience} years experience`}</span></p>
           <p>{d.ratings ? <><Stars n={d.stars} /> {d.stars} ({d.ratings} ratings)</> : 'No ratings yet'}</p>
           <p>{d.about}</p>
           <p><Clock size={16} /> {d.timing}</p>
@@ -37,7 +37,7 @@ export default function DoctorProfile({ id }) {
       {s && <div className="card gap">
         <h3>Treats</h3>
         <div className="chips start">{s.treatments.map(t => <span className="tag" key={t}>{t}</span>)}</div>
-        <a href={`#speciality/${s.slug}`}>More about {s.name} →</a>
+        <a href={`#speciality/${s.slug}`}>{`More about ${s.name} →`}</a>
       </div>}
       <Toast text={toast} />
     </section>

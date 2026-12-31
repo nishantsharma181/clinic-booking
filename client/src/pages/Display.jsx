@@ -21,7 +21,7 @@ export default function Display() {
           <div className="card center board" key={d.name}>
             <h3>{d.name}</h3><p>{d.specialty}</p>
             <b>{d.next || '—'}</b><p>Next token</p>
-            <small>Last seen: {d.seen || '—'} · Waiting: {d.waiting}</small>
+            <small>{`Last seen: ${d.seen || '—'} · Waiting: ${d.waiting}`}</small>
           </div>
         ))}
       </div>

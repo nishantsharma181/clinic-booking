@@ -22,6 +22,8 @@ import Reminder from './pages/Reminder.jsx';
 import Blog from './pages/Blog.jsx';
 import Display from './pages/Display.jsx';
 import Verify from './pages/Verify.jsx';
+import Gallery from './pages/Gallery.jsx';
+import Schedule from './pages/Schedule.jsx';
 import { Menu, Sos, Social, Install } from './chrome.jsx';
 import { t, LANG, switchLang } from './i18n.js';
 import { SPECIALITIES } from './data.js';
@@ -89,6 +91,8 @@ export default function App() {
     info: [null, <Info />],
     care: [null, <Care user={user} />],
     about: [null, <About />],
+    gallery: [null, <Gallery />],
+    schedule: [null, <Schedule />],
     membership: [null, <Membership user={user} />],
     reminder: [null, <Reminder />],
     blog: [null, <Blog />],
@@ -126,16 +130,6 @@ export default function App() {
   return (
     <>
       {SITE.notice && <p className="notice">📢 {SITE.notice}</p>}
-      <div className="topbar">
-        <div className="wrap">
-          <a href="tel:112" className="emergency"><i />{t('24x7 Emergency')}: 112</a>
-          <a href={`tel:${SITE.phone}`}><Phone size={14} />{SITE.phone}</a>
-          <span className="spacer" />
-          <Social />
-          <span className="hide-sm"><Pin size={14} />{SITE.address}</span>
-          <button type="button" className="lang" onClick={switchLang} aria-label="Change language">{LANG === 'hi' ? 'English' : 'हिन्दी'}</button>
-        </div>
-      </div>
       <header>
         <nav className="wrap">
           <a href="#home" className="logo"><img src="/logo-mark.png" alt="" /> {SITE.name}</a>
@@ -150,10 +144,11 @@ export default function App() {
             {link('checkup', t('Health Checkup'))}
             {link('store', t('Medicines'))}
             <Menu label={t('More')}>
-              {[['about', 'About and Certificates'], ['info', 'Contact and Map'], ['membership', 'Medicine Membership'], ['reminder', 'Medicine Reminder'], ['care', 'Patient Care'], ['blog', 'Health Blog'], ['display', 'Token Display']]
+              {[['schedule', 'Doctor Timing'], ['gallery', 'Photo Gallery'], ['about', 'About and Certificates'], ['info', 'Contact and Map'], ['membership', 'Medicine Membership'], ['reminder', 'Medicine Reminder'], ['care', 'Patient Care'], ['blog', 'Health Blog'], ['display', 'Token Display']]
                 .map(([id, label]) => <a href={`#${id}`} key={id}><strong>{t(label)}</strong></a>)}
               <Install />
             </Menu>
+            <button type="button" className="lang" onClick={switchLang}>{LANG === 'hi' ? 'English' : 'हिन्दी'}</button>
             <button type="button" className="icon-btn desktop" aria-label="Search" title="Search" onClick={() => setSearching(true)}><Search /></button>
             {user ? (
               <Menu right className="account" label={<><User size={18} />{user.name.split(' ')[0]}{alerts > 0 && <span className="count" title="Stock alerts">{alerts}</span>}</>}>
@@ -189,7 +184,7 @@ export default function App() {
             <iframe title="Clinic location on Google Map" src={mapEmbed()} loading="lazy" />
           </div>
           <div><h3>Specialities</h3>{SPECIALITIES.map(s => <a href={`#speciality/${s.slug}`} key={s.slug}>{s.name}</a>)}</div>
-          <div><h3>Services</h3><a href="#book">Book Appointment</a><a href="#checkup">Health Checkup</a><a href="#store">Medicines</a><a href="#care">Patient Care</a><a href="#membership">Membership</a><a href="#about">About and Certificates</a><a href="#info">Contact and Map</a></div>
+          <div><h3>Services</h3><a href="#book">Book Appointment</a><a href="#checkup">Health Checkup</a><a href="#store">Medicines</a><a href="#care">Patient Care</a><a href="#membership">Membership</a><a href="#schedule">Doctor Timing</a><a href="#gallery">Photo Gallery</a><a href="#about">About and Certificates</a><a href="#info">Contact and Map</a></div>
           <div><h3>Account</h3><a href="#login">Login / Sign up</a><a href="#my">My Appointments</a><a href="#profile">Profile and Family</a><p>OPD: {SITE.hours}<br />Emergency: 24x7</p><Social /></div>
         </div>
         <p className="reg">{SITE.regNo && <>Reg. No: {SITE.regNo} · </>}{SITE.gstNo && <>GSTIN: {SITE.gstNo}</>}</p>
