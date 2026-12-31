@@ -4,7 +4,6 @@ export const SITE = {
   email: 'Nexaviseconsulting@gmail.com',
   phone: '9720772035',
   address: 'Bareilly, Uttar Pradesh',
-  hours: '10 AM – 6 PM',
   notice: '',
   regNo: '', gstNo: '', empanel: '', facebook: '', instagram: '', youtube: '',
   certName: '', certQual: '', certRegNo: '', certValidTill: '',
