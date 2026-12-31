@@ -40,6 +40,7 @@ export function WhyUs() {
         {reasons.map(([Icon, title, text]) => (
           <div className="reason" key={title}><span className="icon small-icon"><Icon size={20} /></span><div><h3>{title}</h3><p>{text}</p></div></div>
         ))}
+        <a className="btn cta-btn why-cta" href="#book">{t('Book Appointment')}</a>
       </div>
     </section>
   );

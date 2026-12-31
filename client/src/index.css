@@ -405,3 +405,14 @@ header .lang { background:var(--soft); color:var(--ink); border:1px solid var(--
 .days-off { display:flex; flex-wrap:wrap; gap:8px; }
 .days-off .choice { min-width:58px; }
 @media (max-width:900px) { .gallery { grid-template-columns:1fr 1fr; } }
+
+/* header: logo left me, menu se saaf doori */
+header nav.wrap { width:min(1400px,96%); }
+@media (min-width:1280px) {
+  header .logo { margin-right:0; }
+  header .links { flex:1; justify-content:space-between; margin-left:48px; }
+}
+@media (min-width:1440px) { header .links > a:not(.btn), header .drop > button { font-size:.96rem; } }
+.why-photo { width:100%; max-width:430px; min-height:440px; justify-self:center; }
+.why-cta { display:inline-block; margin-top:8px; }
+@media (max-width:900px) { .why-photo { min-height:320px; } }
