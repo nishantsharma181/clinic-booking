@@ -12,8 +12,8 @@ const points = [
 const blank = { name: '', email: '', phone: '', pincode: '', dob: '', password: '', confirm: '' };
 const today = new Date().toISOString().slice(0, 10);
 
-export default function Auth({ onLogin }) {
-  const [portal, setPortal] = useState('patient');
+export default function Auth({ onLogin, staff }) {
+  const [portal, setPortal] = useState(staff ? 'doctor' : 'patient');
   const [isNew, setIsNew] = useState(false);
   const [form, setForm] = useState(blank);
   const [error, setError] = useState('');
@@ -49,16 +49,16 @@ export default function Auth({ onLogin }) {
       </aside>
       <form className="stack" onSubmit={submit} onKeyUp={e => setCaps(e.getModifierState?.('CapsLock'))}>
         <div>
-          <h1>{signup ? 'Create account' : 'Welcome back'}</h1>
+          <h1>{signup ? 'Create account' : staff ? 'Staff login' : 'Welcome back'}</h1>
           <p className="muted">{title} {signup ? 'sign up' : 'login'}</p>
         </div>
-        <div className="portals">
-          {portals.map(([id, Icon, name]) => (
+        {staff && <div className="portals">
+          {portals.filter(p => p[0] !== 'patient').map(([id, Icon, name]) => (
             <button type="button" key={id} className={portal === id ? 'portal on' : 'portal'} aria-pressed={portal === id} onClick={() => { setPortal(id); setIsNew(false); setError(''); }}>
               <Icon size={19} />{name}
             </button>
           ))}
-        </div>
+        </div>}
         {signup && field('name', 'Full name', { maxLength: 60, autoComplete: 'name' })}
         {field('email', 'Email', { type: 'email', autoComplete: 'email', placeholder: 'you@example.com' })}
         {signup && <div className="two">

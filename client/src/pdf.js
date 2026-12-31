@@ -1,8 +1,9 @@
 import { jsPDF } from 'jspdf';
 import { SITE } from './site.js';
+import { qrMatrix, verifyUrl } from './qr.js';
 
 // Lambi lines apne aap todta hai; page bhar jaye to naya page
-function make(title, lines, file) {
+function make(title, lines, file, qr) {
   const pdf = new jsPDF();
   pdf.setFontSize(16);
   pdf.text(`${SITE.name} - ${title}`, 20, 22);
@@ -13,6 +14,14 @@ function make(title, lines, file) {
     pdf.text(line, 20, y);
     y += 8;
   });
+  if (qr) {
+    // QR ke kale chhote box seedha PDF me
+    const m = qrMatrix(qr);
+    const cell = 50 / m.length;
+    pdf.setFillColor(0, 0, 0);
+    m.forEach((row, r) => row.forEach((on, c) => { if (on) pdf.rect(20 + c * cell, y + 4 + r * cell, cell, cell, 'F'); }));
+    pdf.text('Scan at reception', 75, y + 30);
+  }
   pdf.save(file);
 }
 
@@ -20,7 +29,7 @@ export const slipPdf = a => make('Appointment Slip', [
   `Booking ID: ${a._id.slice(-6).toUpperCase()}`, `Token number: ${a.token}`, ...(a.patientName ? [`Patient: ${a.patientName} (${a.patientRelation})`] : []), `Doctor: ${a.doctorName}`,
   `Service: ${a.serviceName}`, `Date: ${a.date}  Time: ${a.slot}`,
   `Fee: Rs. ${a.price} (${a.payment === 'demo' ? 'demo payment, no real money' : 'pay at clinic'})`,
-], 'appointment-slip.pdf');
+], 'appointment-slip.pdf', verifyUrl(a));
 
 export const prescriptionPdf = (a, patient) => make('Prescription', [
   `Date: ${a.prescription.date}`, `Patient: ${patient || ''}`, `Doctor: ${a.doctorName}`, ' ',
@@ -40,6 +49,22 @@ export function addToCalendar(a) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
   link.download = 'appointment.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// Roz ki dawa ka alarm (calendar file)
+export function reminderIcs({ name, time, start, days }) {
+  const stamp = d => d.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const from = new Date(`${start}T${time}:00+05:30`);
+  const title = `Medicine: ${name}`.replace(/([\\,;])/g, '\\$1');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nexavise//EN', 'BEGIN:VEVENT', `UID:med-${+from}@nexavise`,
+    `DTSTAMP:${stamp(new Date())}`, `DTSTART:${stamp(from)}`, `DTEND:${stamp(new Date(+from + 600000))}`,
+    `RRULE:FREQ=DAILY;COUNT=${Math.min(90, Math.max(1, Number(days) || 1))}`, `SUMMARY:${title}`,
+    'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  link.download = 'medicine-reminder.ics';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

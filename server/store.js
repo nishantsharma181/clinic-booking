@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { User, Medicine, Order, Report, Enquiry } from './models.js';
 import { protect, adminOnly, isAdmin } from './auth.js';
+import { discountOf } from './more.js';
 
 const router = express.Router();
 const fail = (res, status, message) => res.status(status).json({ message });
@@ -67,9 +68,12 @@ router.post('/orders', protect, async (req, res) => {
       if (!m) throw Object.assign(new Error('stock'), { soldOut: true });
       items.push({ medicine: m._id, name: m.name, price: m.price, qty });
     }
-    const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const gross = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    // member discount server par hi lagta hai
+    const discount = Math.round(gross * discountOf(req.user) / 100);
+    const total = gross - discount;
     const payment = req.body?.payment === 'demo' ? 'demo' : 'cod';
-    res.status(201).json(await Order.create({ user: req.user._id, items, total, address, phone, location, payment }));
+    res.status(201).json(await Order.create({ user: req.user._id, items, total, discount, address, phone, location, payment }));
   } catch (err) {
     await restock(items);
     if (err.soldOut) return fail(res, 409, 'Some items are out of stock. Please refresh.');

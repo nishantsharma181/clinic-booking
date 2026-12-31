@@ -15,7 +15,7 @@ export default function Super({ onSettings }) {
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
-  const load = () => Promise.all([api('/super/users'), api('/super/logins'), api('/doctors'), api('/settings')])
+  const load = () => Promise.all([api('/super/users'), api('/super/logins'), api('/doctors'), api('/super/settings')])
     .then(([u, l, d, s]) => { setUsers(u); setLogins(l); setDoctors(d); setSite(v => ({ ...v, ...s })); })
     .catch(e => setError(e.message));
   useEffect(() => { load(); }, []);
@@ -35,7 +35,7 @@ export default function Super({ onSettings }) {
   }
   async function saveSite(e) {
     e.preventDefault();
-    if (await run('/settings', 'PUT', site)) onSettings(site);
+    if (await run('/settings', 'PUT', site)) onSettings(await api('/settings').then(s => ({ ...site, certName: '', certQual: '', certRegNo: '', certValidTill: '', ...s })));
   }
   function reset(u) {
     const password = window.prompt(`New password for ${u.email} (8+ characters):`);
@@ -112,6 +112,18 @@ export default function Super({ onSettings }) {
           <label>Address (map isi se banta hai)<input required maxLength={200} {...bind(site, setSite, 'address')} /></label>
           <label>Hours<input required maxLength={60} {...bind(site, setSite, 'hours')} /></label>
           <label>Top notice (khali chhod sakte hain)<input maxLength={200} {...bind(site, setSite, 'notice')} /></label>
+          <h3>Registration</h3>
+          <label>Hospital registration number<input maxLength={100} {...bind(site, setSite, 'regNo')} /></label>
+          <label>GST number<input maxLength={20} {...bind(site, setSite, 'gstNo')} /></label>
+          <label>Empanelment (comma separated, only real ones)<input maxLength={200} {...bind(site, setSite, 'empanel')} /></label>
+          <h3>Social links</h3>
+          {['facebook', 'instagram', 'youtube'].map(k => <label key={k}>{k[0].toUpperCase() + k.slice(1)} link<input type="url" placeholder="https://..." {...bind(site, setSite, k)} /></label>)}
+          <h3>Pharmacist certificate</h3>
+          <p className="muted small">Shown on the website only while it is valid. Add it only with the pharmacist's permission.</p>
+          <label>Name<input maxLength={60} {...bind(site, setSite, 'certName')} /></label>
+          <label>Qualification<input maxLength={60} {...bind(site, setSite, 'certQual')} /></label>
+          <label>Registration number<input maxLength={60} {...bind(site, setSite, 'certRegNo')} /></label>
+          <label>Valid till<input type="date" {...bind(site, setSite, 'certValidTill')} /></label>
           <button className="btn big">Save website details</button>
         </form>
       )}

@@ -15,6 +15,7 @@ export const User = model('User', new Schema({
   active: { type: Boolean, default: true },
   lastLogin: Date,
   family: [{ name: String, relation: String, age: Number }],
+  plan: { name: String, until: String }, // medicine membership
 }, { timestamps: true }));
 
 export const Service = model('Service', new Schema({
@@ -77,6 +78,7 @@ export const Order = model('Order', new Schema({
   user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   items: [{ medicine: Schema.Types.ObjectId, name: String, price: Number, qty: Number }],
   total: Number,
+  discount: { type: Number, default: 0 },
   address: { type: String, maxlength: 300 },
   phone: String,
   location: { lat: Number, lng: Number },
@@ -108,6 +110,8 @@ export const Setting = model('Setting', new Schema({
   address: { type: String, maxlength: 200 },
   hours: { type: String, maxlength: 60 },
   notice: { type: String, maxlength: 200 },
+  ...Object.fromEntries(['regNo', 'gstNo', 'empanel', 'facebook', 'instagram', 'youtube', 'certName', 'certQual', 'certRegNo', 'certValidTill']
+    .map(key => [key, { type: String, maxlength: 200 }])),
 }));
 
 export const Callback = model('Callback', new Schema({
@@ -115,4 +119,18 @@ export const Callback = model('Callback', new Schema({
   phone: { type: String, required: true, match: /^\d{10}$/ },
   topic: { type: String, maxlength: 100, default: '' },
   done: { type: Boolean, default: false },
+}, { timestamps: true }));
+
+// Patient ki upload ki hui prescription photo
+export const RxUpload = model('RxUpload', new Schema({
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  image: { type: String, required: true },
+  note: { type: String, maxlength: 200, default: '' },
+  reply: { type: String, maxlength: 200, default: '' },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+}, { timestamps: true }));
+
+export const Article = model('Article', new Schema({
+  title: { type: String, required: true, trim: true, maxlength: 100 },
+  body: { type: String, required: true, maxlength: 3000 },
 }, { timestamps: true }));

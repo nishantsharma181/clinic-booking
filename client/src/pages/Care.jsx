@@ -21,6 +21,7 @@ export default function Care({ user }) {
           {tips.map(([title, text]) => <article className="card" key={title}><h3>{title}</h3><p>{text}</p></article>)}
         </div>
       </section>
+      <p className="center gap"><a className="btn" href="#reminder">Set a medicine reminder</a> <a className="btn outline" href="#blog">Read health blog</a></p>
       <Bmi />
       <section className="wrap medium">
         <h2>My Reports</h2>

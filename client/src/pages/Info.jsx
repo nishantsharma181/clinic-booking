@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { SITE, mapEmbed, directions } from '../site.js';
-import { SPECIALITIES } from '../data.js';
 import { Pin, Phone, Mail, Clock } from '../icons.jsx';
 
 const empty = { name: '', email: '', message: '' };
@@ -23,13 +22,6 @@ export default function Info() {
   return (
     <>
       <section className="wrap">
-        <h2>Departments</h2>
-        <div className="grid">
-          {SPECIALITIES.map(s => <a className="card" href={`#speciality/${s.slug}`} key={s.slug}><h3>{s.name}</h3><p>{s.text}</p></a>)}
-          <a className="card" href="#store"><h3>Pharmacy</h3><p>Medicines with cash on delivery.</p></a>
-        </div>
-      </section>
-      <section className="wrap">
         <h2>Find Us</h2>
         <div className="card split">
           <div>
@@ -37,7 +29,7 @@ export default function Info() {
             <p><Pin size={16} /> {SITE.address}</p>
             <p><Phone size={16} /> <a href={`tel:${SITE.phone}`}>{SITE.phone}</a></p>
             <p><Mail size={16} /> <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
-            <p><Clock size={16} /> {SITE.hours}</p>
+            <p><Clock size={16} /> OPD {SITE.hours} · Emergency 24x7</p>
             <a className="btn gap" href={directions()} target="_blank" rel="noreferrer">Get Directions</a>
           </div>
           <iframe title="Location map" src={mapEmbed()} loading="lazy" />

@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import rateLimit from 'express-rate-limit';
 import { User, Service, Appointment, Doctor, LoginLog } from './models.js';
 import extra, { RELATIONS, seedExtras } from './extra.js';
+import more from './more.js';
 import { createToken, protect, adminOnly } from './auth.js';
 import store from './store.js';
 import panel from './panel.js';
@@ -22,6 +23,8 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.startsWith('change')) {
 const app = express();
 app.set('trust proxy', 1);
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
+// prescription photo ke liye bada limit sirf isi raaste par
+app.use('/api/rx', express.json({ limit: '1mb' }));
 app.use(express.json({ limit: '10kb' }));
 
 const fail = (res, status, message) => res.status(status).json({ message });
@@ -186,6 +189,49 @@ app.get('/api/appointments/mine', protect, async (req, res) => {
   res.json(await Promise.all(list.map(withToken)));
 });
 
+// Cancel kiye bina date/time badlo; badalne par dobara confirm karna padta hai
+app.patch('/api/appointments/:id/reschedule', protect, async (req, res) => {
+  const date = String(req.body?.date || '');
+  const slot = String(req.body?.slot || '');
+  if (!validId(req.params.id) || !validDate(date) || !SLOTS.includes(slot) || !isFuture(date, slot)) return fail(res, 400, 'Choose a valid date and time.');
+  const mine = { _id: req.params.id, user: req.user._id, status: { $in: ACTIVE } };
+  const old = await Appointment.findOne(mine);
+  if (!old) return fail(res, 404, 'Appointment not found.');
+  const doctor = await Doctor.findById(old.doctorId);
+  if (doctor?.leaves?.includes(date)) return fail(res, 409, 'The doctor is on leave that day. Choose another date.');
+  try {
+    const item = await Appointment.findOneAndUpdate(mine, { date, slot, status: 'pending' }, { new: true });
+    res.json(await withToken(item.toObject()));
+  } catch (err) {
+    if (err.code === 11000) return fail(res, 409, 'This slot is already booked. Choose another.');
+    throw err;
+  }
+});
+
+// QR scan: sirf admin ya usi doctor ko booking dikhti hai
+app.get('/api/appointments/check/:id', protect, async (req, res) => {
+  const item = validId(req.params.id) && await Appointment.findById(req.params.id).populate('user', 'name phone').lean();
+  const allowed = item && (['admin', 'superadmin'].includes(req.user.role)
+    || (req.user.role === 'doctor' && String(item.doctorId) === String(req.user.doctorId)));
+  if (!allowed) return fail(res, 404, 'Booking not found, or you cannot see it.');
+  res.json(await withToken(item));
+});
+
+// Clinic ki TV screen: sirf token number, patient ka naam nahi
+app.get('/api/queue', async (req, res) => {
+  const [doctors, list] = await Promise.all([
+    Doctor.find().sort('name').lean(),
+    Appointment.find({ date: todayIST(), status: { $in: TAKEN } }).select('doctorId slot status').lean(),
+  ]);
+  const token = a => SLOTS.indexOf(a.slot) + 1;
+  res.json(doctors.map(d => {
+    const mine = list.filter(a => String(a.doctorId) === String(d._id));
+    const done = mine.filter(a => a.status === 'completed').map(token);
+    const waiting = mine.filter(a => a.status === 'confirmed').map(token).sort((x, y) => x - y);
+    return { name: d.name, specialty: d.specialty, seen: done.length ? Math.max(...done) : 0, next: waiting[0] || 0, waiting: waiting.length };
+  }).filter(d => d.seen || d.waiting));
+});
+
 app.patch('/api/appointments/:id/cancel', protect, async (req, res) => {
   if (!validId(req.params.id)) return fail(res, 400, 'Invalid id.');
   const item = await Appointment.findOneAndUpdate(
@@ -214,6 +260,7 @@ app.patch('/api/appointments/:id/status', protect, adminOnly, async (req, res) =
 app.use('/api', store);
 app.use('/api', panel);
 app.use('/api', extra);
+app.use('/api', more);
 
 // Express 5 async errors yahan aate hain
 app.use((err, req, res, next) => {

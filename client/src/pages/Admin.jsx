@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Toast } from '../extras.jsx';
 import { Alerts } from '../widgets.jsx';
+import { RxQueue, Articles } from '../adminparts.jsx';
 
 const empty = { name: '', description: '', price: '', category: 'consult', includes: '' };
 
@@ -93,7 +94,8 @@ export default function Admin() {
         {items.length === 0 && <p className="muted">No bookings yet.</p>}
       </div>
 
-      <h2>Call Back Requests</h2>
+      <RxQueue />
+      <h2 className="gap">Call Back Requests</h2>
       {calls.length === 0 && <p className="card center gap">No requests yet.</p>}
       {calls.map(c => (
         <div className="card row" key={c._id}>
@@ -122,6 +124,7 @@ export default function Admin() {
           <button className="btn outline danger" onClick={() => window.confirm('Delete this service?') && run(`/services/${s._id}`, { method: 'DELETE' })}>Delete</button>
         </div>
       ))}
+      <Articles />
       <Toast text={toast} />
     </section>
   );

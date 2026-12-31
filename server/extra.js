@@ -14,7 +14,7 @@ export const RELATIONS = ['Mother', 'Father', 'Spouse', 'Child', 'Brother', 'Sis
 
 // ---------- Apni profile aur family ----------
 const profile = u => ({
-  name: u.name, email: u.email, phone: u.phone || '', pincode: u.pincode || '', dob: u.dob || '',
+  name: u.name, email: u.email, plan: u.plan?.until >= today() ? u.plan : null, phone: u.phone || '', pincode: u.pincode || '', dob: u.dob || '',
   family: (u.family || []).map(f => ({ _id: f._id, name: f.name, relation: f.relation, age: f.age })),
 });
 router.get('/me', protect, async (req, res) => res.json(profile(req.user)));

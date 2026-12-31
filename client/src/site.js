@@ -6,6 +6,8 @@ export const SITE = {
   address: 'Bareilly, Uttar Pradesh',
   hours: '10 AM – 6 PM',
   notice: '',
+  regNo: '', gstNo: '', empanel: '', facebook: '', instagram: '', youtube: '',
+  certName: '', certQual: '', certRegNo: '', certValidTill: '',
 };
 const place = () => encodeURIComponent(SITE.address);
 export const mapEmbed = () => `https://www.google.com/maps?q=${place()}&output=embed`;

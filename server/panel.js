@@ -57,14 +57,23 @@ router.get('/reviews', async (req, res) => {
 });
 
 // ---------- Website settings ----------
-const FIELDS = ['phone', 'email', 'address', 'hours', 'notice'];
-router.get('/settings', async (req, res) => {
+const FIELDS = ['phone', 'email', 'address', 'hours', 'notice', 'regNo', 'gstNo', 'empanel', 'facebook', 'instagram', 'youtube', 'certName', 'certQual', 'certRegNo', 'certValidTill'];
+const read = async () => {
   const s = await Setting.findOne({ key: 'site' });
-  res.json(Object.fromEntries(FIELDS.filter(f => s?.[f] != null).map(f => [f, s[f]])));
+  return Object.fromEntries(FIELDS.filter(f => s?.[f] != null).map(f => [f, s[f]]));
+};
+router.get('/settings', async (req, res) => {
+  const data = await read();
+  // expire ho chuka certificate website par nahi jata
+  const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+  if (!(data.certValidTill >= today)) for (const f of ['certName', 'certQual', 'certRegNo', 'certValidTill']) delete data[f];
+  res.json(data);
 });
+router.get('/super/settings', protect, superOnly, async (req, res) => res.json(await read()));
 router.put('/settings', protect, superOnly, async (req, res) => {
   const data = Object.fromEntries(FIELDS.map(f => [f, clean(req.body?.[f], f === 'phone' ? 20 : 200)]));
   if (!/^\d{10}$/.test(data.phone) || !data.address || !data.email || !data.hours) return fail(res, 400, 'Fill phone (10 digits), email, address and hours.');
+  if (['facebook', 'instagram', 'youtube'].some(f => data[f] && !data[f].startsWith('https://'))) return fail(res, 400, 'Social links must start with https://');
   await Setting.findOneAndUpdate({ key: 'site' }, data, { upsert: true, runValidators: true });
   res.json(data);
 });

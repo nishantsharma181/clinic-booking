@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { slipPdf, addToCalendar } from '../pdf.js';
 import { PayDemo } from '../widgets.jsx';
+import { t } from '../i18n.js';
 
 // Aaj ki date IST me (YYYY-MM-DD)
 const day = offset => new Date(Date.now() + 5.5 * 3600000 + offset * 86400000).toISOString().slice(0, 10);
@@ -57,7 +58,7 @@ export default function Book() {
 
   return (
     <section className="wrap medium">
-      <h2>Book an Appointment</h2>
+      <h2>{t('Book an Appointment')}</h2>
 
       <ol className="progress">{steps.map(([name, ok]) => <li className={ok ? 'ok' : ''} key={name}>{name}</li>)}</ol>
       {done && (
@@ -75,14 +76,14 @@ export default function Book() {
       )}
       {paying && <PayDemo amount={fee} onPaid={confirm} onClose={() => setPaying(false)} />}
       <div className="card stack">
-        <label>Appointment for
+        <label>{t('Appointment for')}
           <select value={who} onChange={e => setWho(e.target.value)}>
-            <option value="">Myself</option>
+            <option value="">{t('Myself')}</option>
             {family.map(m => <option key={m._id} value={m._id}>{m.name} ({m.relation})</option>)}
           </select>
         </label>
         <a className="small" href="#profile">+ Add a family member</a>
-        <h3>Choose doctor</h3>
+        <h3>{t('Choose doctor')}</h3>
         <div className="choices">
           {doctors.map(d => (
             <button key={d._id} className={doctorId === d._id ? 'choice selected' : 'choice'} onClick={() => { setDoctorId(d._id); setNote(null); loadSlots(date, d._id); }}>
@@ -91,7 +92,7 @@ export default function Book() {
           ))}
         </div>
 
-        <h3>Choose service</h3>
+        <h3>{t('Choose service')}</h3>
         <div className="choices">
           {services.map(s => (
             <button key={s._id} className={serviceId === s._id ? 'choice selected' : 'choice'} onClick={() => setServiceId(s._id)}>
@@ -100,7 +101,7 @@ export default function Book() {
           ))}
         </div>
 
-        <h3>Pick a date</h3>
+        <h3>{t('Pick a date')}</h3>
         <div className="days">
           {[0, 1, 2, 3, 4, 5, 6].map(n => {
             const value = day(n);
@@ -115,7 +116,7 @@ export default function Book() {
         <input type="date" aria-label="Appointment date" min={day(0)} max={day(60)} value={date}
           onChange={e => { setDate(e.target.value); setNote(null); loadSlots(e.target.value, doctorId); }} />
 
-        <h3>Pick a time</h3>
+        <h3>{t('Pick a time')}</h3>
         {slots[0]?.leave && <p className="note error">The doctor is on leave that day. Choose another date.</p>}
         {slots.length === 0 && <p className="muted">Select a doctor and date to see the time slots.</p>}
         {[['Morning', s => s.time < '15:00'], ['Evening', s => s.time >= '15:00']].map(([label, match]) => slots.length > 0 && (
@@ -129,14 +130,14 @@ export default function Book() {
           </div>
         ))}
 
-        <h3>Payment</h3>
+        <h3>{t('Payment')}</h3>
         <div className="tabs">
           {[['clinic', 'Pay at clinic'], ['demo', 'Pay online (Demo)']].map(([id, label]) => <button type="button" key={id} className={payment === id ? 'choice selected' : 'choice'} onClick={() => setPayment(id)}>{label}</button>)}
         </div>
 
         {note && <p className={`note ${note.type}`} role="status">{note.text}</p>}
         <button className="btn big" disabled={!doctorId || !serviceId || !date || !slot || busy} onClick={() => payment === 'demo' ? setPaying(true) : confirm()}>
-          {busy ? 'Booking...' : 'Confirm Booking'}
+          {busy ? 'Booking...' : t('Confirm Booking')}
         </button>
       </div>
     </section>

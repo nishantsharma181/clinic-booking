@@ -24,3 +24,6 @@ export const Eye = make(<><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-
 export const Body = make(<><circle cx="13" cy="4.500" r="2" /><path d="M5 21l5-6 1-6 6 3 3-2M11 9 6 11M10 15l5 2v4" /></>);
 export const Women = make(<><circle cx="12" cy="8" r="5.500" /><path d="M12 13.500V22M8.500 18h7" /></>);
 export const Search = make(<><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>);
+export const Facebook = make(<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z" />);
+export const Instagram = make(<><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><path d="M17 7h.01" /></>);
+export const Youtube = make(<><rect x="2.5" y="5.5" width="19" height="13" rx="4" /><path d="m10 9 5 3-5 3z" /></>);
